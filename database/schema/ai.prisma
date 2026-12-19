@@ -1,0 +1,115 @@
+// AI assistant & voice sessions. Tenant-scoped (RLS). See docs/AI_ARCHITECTURE.md.
+
+enum AiSessionMode {
+  voice
+  text
+
+  @@map("ai_session_mode")
+}
+
+enum AiSessionStatus {
+  active
+  ended
+
+  @@map("ai_session_status")
+}
+
+enum AiMessageRole {
+  user
+  assistant
+  system
+  tool
+
+  @@map("ai_message_role")
+}
+
+enum AiRiskLevel {
+  read
+  draft
+  write
+  destructive
+
+  @@map("ai_risk_level")
+}
+
+enum AiToolStatus {
+  pending
+  awaiting_confirmation
+  approved
+  rejected
+  executed
+  failed
+
+  @@map("ai_tool_status")
+}
+
+model AiSession {
+  id             String          @id @default(uuid(7)) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  userId         String          @map("user_id") @db.Uuid
+  title          String?         @db.VarChar(200)
+  mode           AiSessionMode   @default(text)
+  language       String          @default("en-IN") @db.VarChar(35)
+  status         AiSessionStatus @default(active)
+  provider       String?         @db.VarChar(60)
+  model          String?         @db.VarChar(120)
+  config         Json?
+  startedAt      DateTime        @default(now()) @map("started_at") @db.Timestamptz(6)
+  endedAt        DateTime?       @map("ended_at") @db.Timestamptz(6)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  messages       AiMessage[]
+  toolExecutions AiToolExecution[]
+
+  @@index([organizationId, userId, startedAt(sort: Desc)])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("ai_sessions")
+}
+
+model AiMessage {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
+  sessionId      String        @map("session_id") @db.Uuid
+  role           AiMessageRole
+  content        String
+  audioFileId    String?       @map("audio_file_id") @db.Uuid
+  toolCallId     String?       @map("tool_call_id") @db.VarChar(120)
+  tokenCount     Int?          @map("token_count")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  session      AiSession    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@index([organizationId, createdAt])
+  @@map("ai_messages")
+}
+
+model AiToolExecution {
+  id                   String       @id @default(uuid(7)) @db.Uuid
+  organizationId       String       @map("organization_id") @db.Uuid
+  sessionId            String?      @map("session_id") @db.Uuid
+  messageId            String?      @map("message_id") @db.Uuid
+  userId               String       @map("user_id") @db.Uuid
+  toolName             String       @map("tool_name") @db.VarChar(120)
+  riskLevel            AiRiskLevel  @map("risk_level")
+  inputArguments       Json?        @map("arguments")
+  resultSummary        Json?        @map("result_summary")
+  status               AiToolStatus @default(pending)
+  permissionDecision   String?      @map("permission_decision") @db.VarChar(20)
+  requiresConfirmation Boolean      @default(false) @map("requires_confirmation")
+  confirmedBy          String?      @map("confirmed_by") @db.Uuid
+  errorCode            String?      @map("error_code") @db.VarChar(80)
+  durationMs           Int?         @map("duration_ms")
+  startedAt            DateTime?    @map("started_at") @db.Timestamptz(6)
+  finishedAt           DateTime?    @map("finished_at") @db.Timestamptz(6)
+  createdAt            DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  session      AiSession?   @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("ai_tool_executions")
+}

@@ -1,0 +1,45 @@
+{
+  "name": "scaleon-os",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ScaleOn OS — multi-tenant agency operating system and SaaS platform",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "postinstall": "pnpm --filter @scaleon/database generate",
+    "build": "pnpm -r --if-present run build",
+    "dev": "pnpm --parallel --filter @scaleon/api --filter @scaleon/worker --filter @scaleon/web run dev",
+    "dev:api": "pnpm --filter @scaleon/api dev",
+    "dev:web": "pnpm --filter @scaleon/web dev",
+    "dev:worker": "pnpm --filter @scaleon/worker dev",
+    "lint": "eslint . --max-warnings=0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r --if-present run typecheck",
+    "test": "pnpm -r --if-present run test",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "db:generate": "pnpm --filter @scaleon/database generate",
+    "db:migrate:deploy": "pnpm --filter @scaleon/database migrate:deploy",
+    "db:migrate:status": "pnpm --filter @scaleon/database migrate:status",
+    "db:migrate:create": "node scripts/db-migrate-create.mjs",
+    "db:seed": "pnpm --filter @scaleon/permissions build && tsx database/seeds/seed.ts",
+    "db:reset": "node scripts/db-reset.mjs",
+    "verify:foundation": "node scripts/verify-foundation.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@scaleon/config": "workspace:*",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}

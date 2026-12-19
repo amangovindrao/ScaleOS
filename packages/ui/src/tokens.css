@@ -1,0 +1,93 @@
+/*
+ * ScaleOn OS design tokens — provisional neutral blue-and-slate system.
+ * Raw tokens are prefixed with --s- so Tailwind CSS 4 can map them to its
+ * --color-* / --font-* / --text-* namespaces via @theme inline (apps/web).
+ * Replace the values below when official brand assets are available.
+ */
+
+:root {
+  color-scheme: light;
+
+  --s-color-background: #f8fafc;
+  --s-color-surface: #ffffff;
+  --s-color-surface-subtle: #f1f5f9;
+  --s-color-text: #0f172a;
+  --s-color-text-muted: #475569;
+  --s-color-text-subtle: #64748b;
+  --s-color-border: #e2e8f0;
+  --s-color-border-strong: #cbd5e1;
+  --s-color-primary: #2563eb;
+  --s-color-primary-hover: #1d4ed8;
+  --s-color-primary-soft: #eff6ff;
+  --s-color-primary-text: #ffffff;
+  --s-color-success: #15803d;
+  --s-color-success-soft: #f0fdf4;
+  --s-color-warning: #b45309;
+  --s-color-warning-soft: #fffbeb;
+  --s-color-danger: #b91c1c;
+  --s-color-danger-soft: #fef2f2;
+  --s-color-info: #1d4ed8;
+  --s-color-info-soft: #eff6ff;
+  --s-color-focus-ring: #2563eb;
+  --s-color-overlay: rgba(15, 23, 42, 0.45);
+
+  --s-font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --s-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --s-text-xs: 0.75rem;
+  --s-text-sm: 0.875rem;
+  --s-text-base: 1rem;
+  --s-text-lg: 1.125rem;
+  --s-text-xl: 1.25rem;
+  --s-text-2xl: 1.5rem;
+  --s-text-3xl: 1.875rem;
+
+  --s-radius-sm: 6px;
+  --s-radius-md: 8px;
+  --s-radius-lg: 12px;
+  --s-radius-full: 9999px;
+
+  --s-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --s-shadow-md: 0 4px 12px rgba(15, 23, 42, 0.1);
+
+  --s-duration-fast: 120ms;
+  --s-duration-normal: 200ms;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --s-color-background: #0b1120;
+  --s-color-surface: #111827;
+  --s-color-surface-subtle: #1e293b;
+  --s-color-text: #f8fafc;
+  --s-color-text-muted: #cbd5e1;
+  --s-color-text-subtle: #94a3b8;
+  --s-color-border: #1f2937;
+  --s-color-border-strong: #334155;
+  --s-color-primary: #60a5fa;
+  --s-color-primary-hover: #93c5fd;
+  --s-color-primary-soft: rgba(96, 165, 250, 0.14);
+  --s-color-primary-text: #0b1120;
+  --s-color-success: #4ade80;
+  --s-color-success-soft: rgba(74, 222, 128, 0.14);
+  --s-color-warning: #fbbf24;
+  --s-color-warning-soft: rgba(251, 191, 36, 0.14);
+  --s-color-danger: #f87171;
+  --s-color-danger-soft: rgba(248, 113, 113, 0.14);
+  --s-color-info: #93c5fd;
+  --s-color-info-soft: rgba(96, 165, 250, 0.14);
+  --s-color-focus-ring: #60a5fa;
+  --s-color-overlay: rgba(2, 6, 23, 0.7);
+
+  --s-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --s-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --s-duration-fast: 0ms;
+    --s-duration-normal: 0ms;
+  }
+}

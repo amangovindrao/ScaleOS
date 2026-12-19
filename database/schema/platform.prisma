@@ -1,0 +1,407 @@
+// Platform catalog (global, no RLS), tenant-scoped commercial/operational tables (RLS),
+// and append-only audit trail.
+
+enum ActorType {
+  user
+  platform_admin
+  system
+  ai
+  integration
+
+  @@map("actor_type")
+}
+
+enum SubscriptionStatus {
+  trialing
+  active
+  past_due
+  cancelled
+  suspended
+
+  @@map("subscription_status")
+}
+
+enum EntitlementSource {
+  plan
+  override
+  trial
+
+  @@map("entitlement_source")
+}
+
+enum NotificationChannel {
+  in_app
+  email
+
+  @@map("notification_channel")
+}
+
+enum NotificationStatus {
+  unread
+  read
+  archived
+
+  @@map("notification_status")
+}
+
+enum StorageProvider {
+  local
+  s3
+
+  @@map("storage_provider")
+}
+
+enum FileVisibility {
+  private
+  organization
+  client_portal
+
+  @@map("file_visibility")
+}
+
+enum FileStatus {
+  pending
+  ready
+  quarantined
+  deleted
+
+  @@map("file_status")
+}
+
+enum IntegrationStatus {
+  connected
+  disconnected
+  error
+
+  @@map("integration_status")
+}
+
+enum SyncRunStatus {
+  running
+  completed
+  failed
+
+  @@map("sync_run_status")
+}
+
+enum JobStatus {
+  queued
+  active
+  completed
+  failed
+  cancelled
+  dead_letter
+
+  @@map("job_status")
+}
+
+enum OutboxStatus {
+  pending
+  processing
+  published
+  failed
+  dead_letter
+
+  @@map("outbox_status")
+}
+
+model PlatformSetting {
+  key         String   @id @db.VarChar(120)
+  value       Json
+  description String?
+  updatedBy   String?  @map("updated_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("platform_settings")
+}
+
+model Permission {
+  id             String          @id @default(uuid(7)) @db.Uuid
+  key            String          @unique @db.VarChar(120)
+  scope          PermissionScope
+  domain         String          @db.VarChar(60)
+  resource       String          @db.VarChar(80)
+  action         String          @db.VarChar(40)
+  description    String
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  rolePermissions RolePermission[]
+
+  @@index([scope])
+  @@map("permissions")
+}
+
+model Feature {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  key            String   @unique @db.VarChar(120)
+  name           String   @db.VarChar(160)
+  description    String?
+  category       String   @db.VarChar(60)
+  defaultEnabled Boolean  @default(false) @map("default_enabled")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  planFeatures  PlanFeature[]
+  entitlements  OrganizationFeatureEntitlement[]
+
+  @@map("features")
+}
+
+model Plan {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  key          String   @unique @db.VarChar(60)
+  name         String   @db.VarChar(120)
+  description  String?
+  priceMonthly Decimal  @map("price_monthly") @db.Decimal(18, 4)
+  currency     String   @db.Char(3)
+  isActive     Boolean  @default(true) @map("is_active")
+  trialDays    Int      @default(14) @map("trial_days")
+  sortOrder    Int      @default(0) @map("sort_order")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  planFeatures  PlanFeature[]
+  subscriptions OrganizationSubscription[]
+
+  @@map("plans")
+}
+
+model PlanFeature {
+  planId     String  @map("plan_id") @db.Uuid
+  featureId  String  @map("feature_id") @db.Uuid
+  enabled    Boolean @default(true)
+  limitValue Int?    @map("limit_value")
+
+  plan    Plan    @relation(fields: [planId], references: [id], onDelete: Cascade)
+  feature Feature @relation(fields: [featureId], references: [id], onDelete: Restrict)
+
+  @@id([planId, featureId])
+  @@map("plan_features")
+}
+
+model OrganizationSubscription {
+  id                 String             @id @default(uuid(7)) @db.Uuid
+  organizationId     String             @map("organization_id") @db.Uuid
+  planId             String             @map("plan_id") @db.Uuid
+  status             SubscriptionStatus
+  trialEndsAt        DateTime?          @map("trial_ends_at") @db.Timestamptz(6)
+  currentPeriodStart DateTime?          @map("current_period_start") @db.Timestamptz(6)
+  currentPeriodEnd   DateTime?          @map("current_period_end") @db.Timestamptz(6)
+  cancelAtPeriodEnd  Boolean            @default(false) @map("cancel_at_period_end")
+  providerRef        String?            @map("provider_ref") @db.VarChar(200)
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  plan         Plan         @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, status])
+  @@map("organization_subscriptions")
+}
+
+model OrganizationFeatureEntitlement {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  featureId      String            @map("feature_id") @db.Uuid
+  enabled        Boolean
+  limitValue     Int?              @map("limit_value")
+  source         EntitlementSource @default(plan)
+  expiresAt      DateTime?         @map("expires_at") @db.Timestamptz(6)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  feature      Feature      @relation(fields: [featureId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, featureId])
+  @@map("organization_feature_entitlements")
+}
+
+model AuditEvent {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String?   @map("organization_id") @db.Uuid
+  actorType      ActorType @map("actor_type")
+  actorUserId    String?   @map("actor_user_id") @db.Uuid
+  actorIp        String?   @map("actor_ip") @db.VarChar(64)
+  actorUserAgent String?   @map("actor_user_agent")
+  action         String    @db.VarChar(120)
+  resourceType   String    @map("resource_type") @db.VarChar(80)
+  resourceId     String?   @map("resource_id") @db.VarChar(120)
+  beforeState    Json?     @map("before_state")
+  afterState     Json?     @map("after_state")
+  metadata       Json?
+  requestId      String?   @map("request_id") @db.VarChar(80)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([organizationId, resourceType, resourceId])
+  @@map("audit_events")
+}
+
+model Notification {
+  id              String              @id @default(uuid(7)) @db.Uuid
+  organizationId  String              @map("organization_id") @db.Uuid
+  recipientUserId String              @map("recipient_user_id") @db.Uuid
+  type            String              @db.VarChar(80)
+  title           String              @db.VarChar(200)
+  body            String
+  data            Json?
+  channel         NotificationChannel @default(in_app)
+  status          NotificationStatus  @default(unread)
+  dedupeKey       String?             @map("dedupe_key") @db.VarChar(160)
+  readAt          DateTime?           @map("read_at") @db.Timestamptz(6)
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([recipientUserId, status, createdAt(sort: Desc)])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+model FileObject {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  organizationId   String          @map("organization_id") @db.Uuid
+  uploadedBy       String?         @map("uploaded_by") @db.Uuid
+  storageProvider  StorageProvider @map("storage_provider")
+  bucket           String?         @db.VarChar(120)
+  objectKey        String          @unique @map("object_key")
+  originalName     String          @map("original_name")
+  mimeType         String          @map("mime_type") @db.VarChar(160)
+  sizeBytes        BigInt          @map("size_bytes")
+  checksumSha256   String?         @map("checksum_sha256") @db.Char(64)
+  visibility       FileVisibility  @default(organization)
+  status           FileStatus      @default(pending)
+  metadata         Json?
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime?       @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("files")
+}
+
+model IntegrationConnection {
+  id                     String            @id @default(uuid(7)) @db.Uuid
+  organizationId         String            @map("organization_id") @db.Uuid
+  providerKey            String            @map("provider_key") @db.VarChar(60)
+  name                   String            @db.VarChar(120)
+  status                 IntegrationStatus @default(disconnected)
+  config                 Json              @default("{}")
+  secretRef              String?           @map("secret_ref") @db.VarChar(200)
+  encryptedCredentials   String?           @map("encrypted_credentials")
+  scopes                 String[]          @default([])
+  connectedBy            String?           @map("connected_by") @db.Uuid
+  lastSyncedAt           DateTime?         @map("last_synced_at") @db.Timestamptz(6)
+  lastError              String?           @map("last_error")
+  createdAt              DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt              DateTime?         @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  syncRuns     IntegrationSyncRun[]
+
+  @@index([organizationId])
+  @@map("integration_connections")
+}
+
+model IntegrationSyncRun {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
+  connectionId   String        @map("connection_id") @db.Uuid
+  status         SyncRunStatus @default(running)
+  cursor         String?
+  stats          Json?
+  errorCode      String?       @map("error_code") @db.VarChar(80)
+  errorMessage   String?       @map("error_message")
+  startedAt      DateTime      @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt     DateTime?     @map("finished_at") @db.Timestamptz(6)
+
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  connection   IntegrationConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, connectionId, startedAt(sort: Desc)])
+  @@map("integration_sync_runs")
+}
+
+model BackgroundJob {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String?   @map("organization_id") @db.Uuid
+  queueName      String    @map("queue_name") @db.VarChar(60)
+  jobName        String    @map("job_name") @db.VarChar(120)
+  bullJobId      String?   @map("bull_job_id") @db.VarChar(120)
+  idempotencyKey String?   @map("idempotency_key") @db.VarChar(200)
+  payload        Json?
+  status         JobStatus @default(queued)
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(5) @map("max_attempts")
+  lastError      String?   @map("last_error")
+  scheduledAt    DateTime? @map("scheduled_at") @db.Timestamptz(6)
+  startedAt      DateTime? @map("started_at") @db.Timestamptz(6)
+  finishedAt     DateTime? @map("finished_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([queueName, idempotencyKey])
+  @@index([organizationId, status])
+  @@map("background_jobs")
+}
+
+model OutboxEvent {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  organizationId String?      @map("organization_id") @db.Uuid
+  eventType      String       @map("event_type") @db.VarChar(120)
+  eventVersion   Int          @default(1) @map("event_version")
+  aggregateType  String       @map("aggregate_type") @db.VarChar(80)
+  aggregateId    String       @map("aggregate_id")
+  payload        Json
+  correlationId  String?      @map("correlation_id") @db.VarChar(80)
+  causationId    String?      @map("causation_id") @db.VarChar(80)
+  occurredAt     DateTime     @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  status         OutboxStatus @default(pending)
+  attempts       Int          @default(0)
+  lastError      String?      @map("last_error")
+  processedAt    DateTime?    @map("processed_at") @db.Timestamptz(6)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([status, occurredAt])
+  @@index([organizationId, eventType])
+  @@map("outbox_events")
+}
+
+model ProcessedEvent {
+  consumerName String   @map("consumer_name") @db.VarChar(80)
+  eventId      String   @map("event_id") @db.Uuid
+  processedAt  DateTime @default(now()) @map("processed_at") @db.Timestamptz(6)
+
+  @@id([consumerName, eventId])
+  @@map("processed_events")
+}
+
+model IdempotencyKey {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  key            String    @db.VarChar(200)
+  route          String    @db.VarChar(200)
+  requestHash    String    @map("request_hash") @db.Char(64)
+  responseStatus Int?      @map("response_status")
+  responseBody   Json?     @map("response_body")
+  resourceId     String?   @map("resource_id") @db.VarChar(120)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, key, route])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
+}

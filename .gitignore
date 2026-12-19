@@ -1,0 +1,36 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# builds
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# generated
+database/src/generated/
+packages/*/src/*.d.ts
+packages/*/src/*.js
+packages/*/src/*.js.map
+
+# environment & secrets
+.env
+.env.*
+!.env.example
+
+# local data
+.data/
+.tmp*/
+
+# logs
+*.log
+npm-debug.log*
+
+# harness / editor / OS
+.mlai/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/src/generated
+.git
+.github
+.env
+.env.*
+!.env.example
+.mlai
+.tmp*
+.data
+backups
+*.log

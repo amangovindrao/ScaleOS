@@ -1,0 +1,15 @@
+node_modules
+.pnpm-store
+dist
+.next
+coverage
+pnpm-lock.yaml
+database/src/generated
+packages/*/src/*.d.ts
+packages/*/src/*.js
+packages/*/src/*.js.map
+database/migrations
+docs
+.mlai
+.tmp*
+.data

@@ -1,0 +1,241 @@
+// Identity & tenancy root. Global tables (users, sessions, auth tokens) have no RLS;
+// organization-owned tables are protected by forced RLS (see migrations init SQL).
+
+enum UserStatus {
+  pending_verification
+  active
+  suspended
+  deactivated
+
+  @@map("user_status")
+}
+
+enum OrganizationStatus {
+  pending
+  active
+  suspended
+  archived
+
+  @@map("organization_status")
+}
+
+enum MemberType {
+  internal
+  client
+
+  @@map("member_type")
+}
+
+enum MembershipStatus {
+  invited
+  active
+  suspended
+  removed
+
+  @@map("membership_status")
+}
+
+enum InvitationStatus {
+  pending
+  accepted
+  revoked
+  expired
+
+  @@map("invitation_status")
+}
+
+enum AuthTokenPurpose {
+  email_verification
+  password_reset
+  magic_link
+
+  @@map("auth_token_purpose")
+}
+
+model User {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  email           String     @db.VarChar(320)
+  passwordHash    String?    @map("password_hash")
+  status          UserStatus @default(pending_verification)
+  emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(6)
+  lastLoginAt     DateTime?  @map("last_login_at") @db.Timestamptz(6)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz(6)
+
+  profile         UserProfile?
+  sessions        Session[]
+  authTokens      AuthToken[]
+  authAccounts    UserAuthAccount[]
+  memberships     OrganizationMembership[]
+  roleAssignments UserRoleAssignment[]
+
+  @@map("users")
+}
+
+model UserProfile {
+  userId       String   @id @map("user_id") @db.Uuid
+  firstName    String   @map("first_name") @db.VarChar(120)
+  lastName     String   @map("last_name") @db.VarChar(120)
+  phone        String?  @db.VarChar(32)
+  jobTitle     String?  @map("job_title") @db.VarChar(120)
+  avatarFileId String?  @map("avatar_file_id") @db.Uuid
+  locale       String   @default("en-IN") @db.VarChar(35)
+  timezone     String   @default("Asia/Kolkata") @db.VarChar(64)
+  preferences  Json?
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model Session {
+  id                   String    @id @default(uuid(7)) @db.Uuid
+  userId               String    @map("user_id") @db.Uuid
+  tokenHash            String    @unique @map("token_hash")
+  activeOrganizationId String?   @map("active_organization_id") @db.Uuid
+  ipAddress            String?   @map("ip_address") @db.VarChar(64)
+  userAgent            String?   @map("user_agent")
+  expiresAt            DateTime  @map("expires_at") @db.Timestamptz(6)
+  lastUsedAt           DateTime  @default(now()) @map("last_used_at") @db.Timestamptz(6)
+  revokedAt            DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokeReason         String?   @map("revoke_reason") @db.VarChar(200)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@map("sessions")
+}
+
+model AuthToken {
+  id         String           @id @default(uuid(7)) @db.Uuid
+  userId     String           @map("user_id") @db.Uuid
+  purpose    AuthTokenPurpose
+  tokenHash  String           @unique @map("token_hash")
+  expiresAt  DateTime         @map("expires_at") @db.Timestamptz(6)
+  consumedAt DateTime?        @map("consumed_at") @db.Timestamptz(6)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("auth_tokens")
+}
+
+model UserAuthAccount {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  provider          String   @db.VarChar(40)
+  providerAccountId String   @map("provider_account_id") @db.VarChar(200)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("user_auth_accounts")
+}
+
+model Organization {
+  id          String             @id @default(uuid(7)) @db.Uuid
+  name        String             @db.VarChar(200)
+  slug        String             @db.VarChar(80)
+  status      OrganizationStatus @default(pending)
+  ownerUserId String             @map("owner_user_id") @db.Uuid
+  createdBy   String?            @map("created_by") @db.Uuid
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime?          @map("deleted_at") @db.Timestamptz(6)
+
+  setting                OrganizationSetting?
+  memberships            OrganizationMembership[]
+  invitations            OrganizationInvitation[]
+  departments            Department[]
+  teams                  Team[]
+  teamMembers            TeamMember[]
+  roles                  Role[]
+  rolePermissions        RolePermission[]
+  roleAssignments        UserRoleAssignment[]
+  subscriptions          OrganizationSubscription[]
+  featureEntitlements    OrganizationFeatureEntitlement[]
+  auditEvents            AuditEvent[]
+  notifications          Notification[]
+  files                  FileObject[]
+  integrationConnections IntegrationConnection[]
+  integrationSyncRuns    IntegrationSyncRun[]
+  backgroundJobs         BackgroundJob[]
+  outboxEvents           OutboxEvent[]
+  idempotencyKeys        IdempotencyKey[]
+  aiSessions             AiSession[]
+  aiMessages             AiMessage[]
+  aiToolExecutions       AiToolExecution[]
+
+  @@index([status])
+  @@map("organizations")
+}
+
+model OrganizationSetting {
+  id                  String   @id @map("organization_id") @db.Uuid
+  timezone            String   @default("Asia/Kolkata") @db.VarChar(64)
+  locale              String   @default("en-IN") @db.VarChar(35)
+  currency            String   @default("INR") @db.Char(3)
+  fiscalYearStartMonth Int     @default(4) @map("fiscal_year_start_month")
+  brandName           String?  @map("brand_name") @db.VarChar(200)
+  brandPrimaryColor   String?  @map("brand_primary_color") @db.VarChar(9)
+  brandLogoFileId     String?  @map("brand_logo_file_id") @db.Uuid
+  dateFormat          String   @default("dd MMM yyyy") @map("date_format") @db.VarChar(40)
+  workingHours        Json?    @map("working_hours")
+  notificationDefaults Json?   @map("notification_defaults")
+  securitySettings    Json?    @map("security_settings")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [id], references: [id], onDelete: Restrict)
+
+  @@map("organization_settings")
+}
+
+model OrganizationMembership {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  organizationId  String           @map("organization_id") @db.Uuid
+  userId          String           @map("user_id") @db.Uuid
+  memberType      MemberType       @default(internal) @map("member_type")
+  clientCompanyId String?          @map("client_company_id") @db.Uuid
+  status          MembershipStatus @default(invited)
+  joinedAt        DateTime?        @map("joined_at") @db.Timestamptz(6)
+  invitedBy       String?          @map("invited_by") @db.Uuid
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime?        @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, userId])
+  @@index([userId, status])
+  @@map("organization_memberships")
+}
+
+model OrganizationInvitation {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  email          String           @db.VarChar(320)
+  roleId         String?          @map("role_id") @db.Uuid
+  departmentId   String?          @map("department_id") @db.Uuid
+  memberType     MemberType       @default(internal) @map("member_type")
+  tokenHash      String           @unique @map("token_hash")
+  status         InvitationStatus @default(pending)
+  invitedBy      String?          @map("invited_by") @db.Uuid
+  expiresAt      DateTime         @map("expires_at") @db.Timestamptz(6)
+  acceptedAt     DateTime?        @map("accepted_at") @db.Timestamptz(6)
+  acceptedBy     String?          @map("accepted_by") @db.Uuid
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, status])
+  @@map("organization_invitations")
+}
