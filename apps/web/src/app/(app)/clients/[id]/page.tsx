@@ -328,7 +328,7 @@ export default function ClientDetailPage() {
         }
       />
 
-      <section aria-label="Summary" className="grid gap-4 sm:grid-cols-3">
+      <section aria-label="Summary" className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatTile
           label="Owes you"
           tone={owedTone}
@@ -349,12 +349,14 @@ export default function ClientDetailPage() {
           tone="paid"
           value={<Money amount={data.money.paidLast12Months} currency={currency} locale={locale} />}
         />
-        <StatTile
-          label="Open projects"
-          tone="primary"
-          value={<span className="tabular-nums">{client.openProjects}</span>}
-          hint={plural(data.proposals.length, 'proposal')}
-        />
+        <div className="col-span-2 sm:col-span-1">
+          <StatTile
+            label="Open projects"
+            tone="primary"
+            value={<span className="tabular-nums">{client.openProjects}</span>}
+            hint={plural(data.proposals.length, 'proposal')}
+          />
+        </div>
       </section>
 
       <Tabs
