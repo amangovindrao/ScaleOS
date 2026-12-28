@@ -28,7 +28,11 @@
     "db:seed": "pnpm --filter @scaleon/permissions build && tsx database/seeds/seed.ts",
     "db:reset": "node scripts/db-reset.mjs",
     "platform:bootstrap": "node scripts/bootstrap-owner.mjs",
-    "verify:foundation": "node scripts/verify-foundation.mjs"
+    "verify:foundation": "node scripts/verify-foundation.mjs",
+    "test:db": "node scripts/test-db.mjs",
+    "test:security": "node scripts/test-db.mjs run -- pnpm --filter @scaleon/api test",
+    "security:deps": "pnpm audit",
+    "security:secrets": "node scripts/secret-scan.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

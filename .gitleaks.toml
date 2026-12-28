@@ -1,0 +1,22 @@
+# Secret scanning (gitleaks). Run: pnpm security:secrets
+# Extends the default rules. The allowlist only skips generated, vendored and local-data folders,
+# plus fixture passwords that exist solely in test files.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Generated, vendored and local data; fictional test fixtures"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)\.pnpm-store/''',
+  '''(^|/)\.next/''',
+  '''(^|/)dist/''',
+  '''(^|/)\.tmp[^/]*/''',
+  '''(^|/)\.mlai/''',
+  '''(^|/)\.freebuff/''',
+  '''database/src/generated/''',
+  '''pnpm-lock\.yaml''',
+  '''apps/web/e2e/\.results/''',
+  '''apps/web/public/fonts/''',
+  '''docs/screenshots/''',
+]

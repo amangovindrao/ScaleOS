@@ -10,3 +10,8 @@ onlyBuiltDependencies:
   - prisma
   - sharp
   - unrs-resolver
+
+# Security patches for transitive dependencies of the Prisma CLI (pnpm audit, 2026-12-29).
+overrides:
+  effect@<3.22.1: ^3.22.6
+  mysql2@<3.25.0: ^3.27.0
