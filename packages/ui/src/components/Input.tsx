@@ -7,6 +7,7 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: string;
 }
 
+/** Flat text input with label, hint and error wired to aria-describedby. */
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   { label, hint, error, id, className, ...rest },
   ref,
@@ -19,7 +20,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={inputId} className="text-sm font-medium text-text">
+      <label htmlFor={inputId} className="text-sm font-semibold text-text">
         {label}
       </label>
       <input
@@ -28,8 +29,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
         className={cn(
-          'h-10 w-full rounded-md border bg-surface px-3 text-sm text-text placeholder:text-text-subtle',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring',
+          'h-11 w-full rounded-md border bg-surface px-3 text-base text-text placeholder:text-text-subtle sm:h-10 sm:text-sm',
+          'focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring',
           'disabled:cursor-not-allowed disabled:opacity-60',
           error ? 'border-danger' : 'border-border-strong',
           className,
@@ -42,7 +43,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} className="text-xs text-danger">
+        <p id={errorId} className="text-xs font-medium text-danger">
           {error}
         </p>
       ) : null}

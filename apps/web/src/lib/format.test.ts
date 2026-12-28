@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { daysFrom, formatMoney, greeting, initials, plural, relativeDay } from './format';
+
+describe('formatMoney', () => {
+  it('formats whole amounts without decimals', () => {
+    expect(formatMoney(18500, { currency: 'USD', locale: 'en-US' })).toBe('$18,500');
+  });
+
+  it('keeps cents when present', () => {
+    expect(formatMoney(1250.5, { currency: 'USD', locale: 'en-US' })).toBe('$1,250.50');
+  });
+
+  it('uses Indian grouping and the rupee sign for INR in en-IN', () => {
+    expect(formatMoney(185000, { currency: 'INR', locale: 'en-IN' })).toBe('₹1,85,000');
+  });
+
+  it('has a compact form for tight spaces', () => {
+    expect(formatMoney(18500, { currency: 'USD', locale: 'en-US', compact: true })).toBe('$18.5K');
+  });
+
+  it('falls back to USD for an invalid code and treats NaN as zero', () => {
+    expect(formatMoney(Number.NaN, { currency: 'usd!', locale: 'en-US' })).toBe('$0');
+  });
+});
+
+describe('dates', () => {
+  const now = new Date(2026, 0, 14, 9, 30);
+
+  it('counts calendar days, not 24h blocks', () => {
+    expect(daysFrom(new Date(2026, 0, 15, 0, 5), now)).toBe(1);
+    expect(daysFrom(new Date(2026, 0, 11, 23, 0), now)).toBe(-3);
+  });
+
+  it('describes days in plain words', () => {
+    expect(relativeDay(new Date(2026, 0, 14), now)).toBe('today');
+    expect(relativeDay(new Date(2026, 0, 15), now)).toBe('tomorrow');
+    expect(relativeDay(new Date(2026, 0, 13), now)).toBe('yesterday');
+    expect(relativeDay(new Date(2026, 0, 18), now)).toBe('in 4 days');
+    expect(relativeDay(new Date(2026, 0, 11), now)).toBe('3 days ago');
+  });
+
+  it('greets by time of day', () => {
+    expect(greeting(new Date(2026, 0, 14, 8))).toBe('Good morning');
+    expect(greeting(new Date(2026, 0, 14, 13))).toBe('Good afternoon');
+    expect(greeting(new Date(2026, 0, 14, 20))).toBe('Good evening');
+  });
+});
+
+describe('text helpers', () => {
+  it('builds initials', () => {
+    expect(initials('Asha Kapoor')).toBe('AK');
+    expect(initials('Northwind')).toBe('N');
+    expect(initials('  ')).toBe('?');
+  });
+
+  it('pluralises', () => {
+    expect(plural(1, 'item')).toBe('1 item');
+    expect(plural(3, 'item')).toBe('3 items');
+  });
+});
