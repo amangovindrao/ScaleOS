@@ -13,7 +13,7 @@ import {
   ValidationError,
 } from '@scaleon/shared';
 import type { Response } from 'express';
-import { DB_CLIENT } from '../database/database.service';
+import { DB_CLIENT, PLATFORM_DB_CLIENT, type PlatformDatabaseClient } from '../database/database.service';
 import {
   getAuthConfig,
   isEmailDeliveryConfigured,
@@ -103,6 +103,7 @@ export class AuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     @Inject(DB_CLIENT) private readonly database: DatabaseClient,
+    @Inject(PLATFORM_DB_CLIENT) private readonly platform: PlatformDatabaseClient,
     private readonly permissions: PermissionService,
   ) {}
 
@@ -266,7 +267,7 @@ export class AuthGuard implements CanActivate {
     const explicitOrgRequest = Boolean(headerOrgId);
     const candidateOrgId = headerOrgId || session.activeOrganizationId;
 
-    const resolved = await withPlatformAccess(this.database, async (tx) => {
+    const resolved = await withPlatformAccess(this.platform, async (tx) => {
       const platformAccess = await this.permissions.getPlatformAccess(tx, user.id);
       let organizationId: string | null = null;
       let organizationStatus: string | null = null;

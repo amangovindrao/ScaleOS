@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { withPlatformAccess, type DatabaseClient, type TenantTransaction } from '@scaleon/database';
+import { withPlatformAccess, type PlatformClient, type TenantTransaction } from '@scaleon/database';
 
 export type AuditActorType = 'user' | 'platform_admin' | 'system' | 'ai' | 'integration';
 
@@ -46,7 +46,7 @@ export class AuditService {
     });
   }
 
-  async recordInPlatformScope(client: DatabaseClient, input: AuditEntryInput): Promise<void> {
+  async recordInPlatformScope(client: PlatformClient, input: AuditEntryInput): Promise<void> {
     await withPlatformAccess(client, async (tx) => {
       await this.record(tx, input);
     });

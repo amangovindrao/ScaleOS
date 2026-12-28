@@ -12,7 +12,7 @@ import {
   ValidationError,
 } from '@scaleon/shared';
 import { AuditService } from '../audit/audit.service';
-import { DB_CLIENT } from '../database/database.service';
+import { DB_CLIENT, PLATFORM_DB_CLIENT, type PlatformDatabaseClient } from '../database/database.service';
 import { getAuthConfig, isEmailDeliveryConfigured } from './auth-config';
 import type { AuthContext, AuthUserSummary, RequestMeta } from './auth.types';
 import { generateToken, hashPassword, hashToken, verifyPassword } from './crypto';
@@ -171,6 +171,7 @@ function passwordViolations(
 export class AuthService {
   constructor(
     @Inject(DB_CLIENT) private readonly database: DatabaseClient,
+    @Inject(PLATFORM_DB_CLIENT) private readonly platform: PlatformDatabaseClient,
     private readonly audit: AuditService,
     private readonly email: EmailService,
   ) {}
@@ -183,7 +184,7 @@ export class AuthService {
     }
     const passwordHash = await hashPassword(input.password);
 
-    return withPlatformAccess(this.database, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const existing = await tx.user.findFirst({
         where: { email: { equals: email, mode: 'insensitive' } },
         select: { id: true },
@@ -260,7 +261,7 @@ export class AuthService {
       throw new UnauthenticatedError('Invalid email or password.');
     }
 
-    return withPlatformAccess(this.database, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
       const activeOrganizationId = await this.findDefaultOrganization(tx, user.id);
       const session = await this.createSessionRecord(tx, user.id, activeOrganizationId, meta);
@@ -285,7 +286,7 @@ export class AuthService {
 
   async logout(auth: AuthContext, meta: RequestMeta): Promise<void> {
     const now = new Date();
-    await withPlatformAccess(this.database, async (tx) => {
+    await withPlatformAccess(this.platform, async (tx) => {
       await tx.session.updateMany({
         where: { id: auth.sessionId, revokedAt: null },
         data: { revokedAt: now, revokeReason: 'logout' },
@@ -304,7 +305,7 @@ export class AuthService {
 
   async logoutAll(auth: AuthContext, meta: RequestMeta): Promise<{ revoked: number }> {
     const now = new Date();
-    return withPlatformAccess(this.database, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const result = await tx.session.updateMany({
         where: { userId: auth.user.id, revokedAt: null },
         data: { revokedAt: now, revokeReason: 'logout_all' },
@@ -348,7 +349,7 @@ export class AuthService {
   }
 
   async revokeSession(auth: AuthContext, sessionId: string, meta: RequestMeta): Promise<void> {
-    await withPlatformAccess(this.database, async (tx) => {
+    await withPlatformAccess(this.platform, async (tx) => {
       const session = await tx.session.findFirst({
         where: { id: sessionId, userId: auth.user.id, revokedAt: null },
       });
@@ -386,7 +387,7 @@ export class AuthService {
       token = generateToken();
       const tokenHash = hashToken(token);
       const expiresAt = new Date(Date.now() + config.passwordResetTtlMs);
-      await withPlatformAccess(this.database, async (tx) => {
+      await withPlatformAccess(this.platform, async (tx) => {
         await tx.authToken.updateMany({
           where: { userId: user.id, purpose: 'password_reset', consumedAt: null },
           data: { consumedAt: new Date() },
@@ -450,7 +451,7 @@ export class AuthService {
     const tokenHash = hashToken(token);
     const now = new Date();
 
-    await withPlatformAccess(this.database, async (tx) => {
+    await withPlatformAccess(this.platform, async (tx) => {
       const record = await tx.authToken.findUnique({
         where: { tokenHash },
         include: { user: { select: { id: true, status: true, deletedAt: true } } },
@@ -528,7 +529,7 @@ export class AuthService {
     }
     const passwordHash = await hashPassword(newPassword);
     const now = new Date();
-    await withPlatformAccess(this.database, async (tx) => {
+    await withPlatformAccess(this.platform, async (tx) => {
       await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
       await tx.session.updateMany({
         where: { userId: user.id, revokedAt: null, id: { not: auth.sessionId } },
@@ -557,7 +558,7 @@ export class AuthService {
     isPlatformAdmin: boolean;
     flags: { emailDeliveryConfigured: boolean };
   }> {
-    const organizations = await withPlatformAccess(this.database, async (tx) => {
+    const organizations = await withPlatformAccess(this.platform, async (tx) => {
       const memberships = await tx.organizationMembership.findMany({
         where: {
           userId: auth.user.id,
@@ -594,7 +595,7 @@ export class AuthService {
     organizationId: string,
     meta: RequestMeta,
   ): Promise<{ organizationId: string; name: string; slug: string; status: string }> {
-    return withPlatformAccess(this.database, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const membership = await tx.organizationMembership.findFirst({
         where: { organizationId, userId: auth.user.id, deletedAt: null },
         include: {
@@ -638,7 +639,7 @@ export class AuthService {
 
   async previewInvitation(token: string): Promise<InvitationPreview> {
     const now = Date.now();
-    return withPlatformAccess(this.database, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const invitation = await tx.organizationInvitation.findUnique({
         where: { tokenHash: hashToken(token) },
         include: { organization: { select: { id: true, name: true, status: true, deletedAt: true } } },
@@ -682,7 +683,7 @@ export class AuthService {
     const now = new Date();
     const config = getAuthConfig();
 
-    return withPlatformAccess(this.database, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const invitation = await tx.organizationInvitation.findUnique({
         where: { tokenHash: hashToken(token) },
         include: {
@@ -931,7 +932,7 @@ export class AuthService {
     if (!organizationId) {
       return DEFAULT_PASSWORD_POLICY;
     }
-    return withPlatformAccess(this.database, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const settings = await tx.organizationSetting.findUnique({
         where: { id: organizationId },
         select: { securitySettings: true },
@@ -1027,7 +1028,7 @@ export class AuthService {
     reason: string,
     meta: RequestMeta,
   ): Promise<void> {
-    await this.audit.recordInPlatformScope(this.database, {
+    await this.audit.recordInPlatformScope(this.platform, {
       organizationId: null,
       actorType: userId ? 'user' : 'system',
       actorUserId: userId,

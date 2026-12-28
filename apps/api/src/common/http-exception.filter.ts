@@ -6,6 +6,7 @@ import {
   Inject,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { Prisma } from '@scaleon/database';
 import { isAppError, toErrorEnvelope } from '@scaleon/shared';
 import type { ApiErrorCode, ApiErrorEnvelope } from '@scaleon/types';
 import { APP_LOGGER, type AppLogger } from './logger';
@@ -73,6 +74,19 @@ export class AllExceptionsFilter implements ExceptionFilter {
         this.logger.error({ requestId, err: exception }, 'http_exception');
       }
       res.status(status).json(envelope);
+      return;
+    }
+
+    if (exception instanceof Prisma.PrismaClientKnownRequestError && exception.code === 'P2003') {
+      // A referenced record does not exist in this workspace (tenant-scoped foreign keys).
+      res.status(422).json({
+        error: {
+          code: 'PRECONDITION_FAILED',
+          message: 'A linked record was not found in this workspace.',
+          details: null,
+          requestId,
+        },
+      } satisfies ApiErrorEnvelope);
       return;
     }
 

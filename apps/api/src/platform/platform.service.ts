@@ -4,7 +4,7 @@ import { NotFoundError, ValidationError } from '@scaleon/shared';
 import { AuditService } from '../audit/audit.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { getOrganizationProfile, getOrganizationSettingExtras } from '../common/sql-extensions';
-import { DB_CLIENT } from '../database/database.service';
+import { DB_CLIENT, PLATFORM_DB_CLIENT, type PlatformDatabaseClient } from '../database/database.service';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -27,11 +27,12 @@ export interface PlatformOrganizationView {
 export class PlatformService {
   constructor(
     @Inject(DB_CLIENT) private readonly db: DatabaseClient,
+    @Inject(PLATFORM_DB_CLIENT) private readonly platform: PlatformDatabaseClient,
     private readonly audit: AuditService,
   ) {}
 
   async overview() {
-    return withPlatformAccess(this.db, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const [organizationsByStatus, usersTotal, usersActive, subscriptionsByStatus, activeTrials, organizationsTotal] =
         await Promise.all([
           tx.organization.groupBy({ by: ['status'], _count: { _all: true } }),
@@ -87,7 +88,7 @@ export class PlatformService {
   }
 
   async listOrganizations(query: { q?: string; status?: string; page: number; pageSize: number }) {
-    return withPlatformAccess(this.db, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const where = {
         deletedAt: null,
         ...(query.status ? { status: query.status as 'pending' | 'active' | 'suspended' | 'archived' } : {}),
@@ -147,7 +148,7 @@ export class PlatformService {
 
   async getOrganization(id: string) {
     if (!UUID_PATTERN.test(id)) throw new NotFoundError('Organization not found');
-    return withPlatformAccess(this.db, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const organization = await tx.organization.findFirst({ where: { id, deletedAt: null } });
       if (!organization) throw new NotFoundError('Organization not found');
       const profile = await getOrganizationProfile(tx, id);
@@ -223,7 +224,7 @@ export class PlatformService {
         { path: 'status', message: 'Status must be active or suspended' },
       ]);
     }
-    return withPlatformAccess(this.db, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const organization = await tx.organization.findFirst({ where: { id, deletedAt: null } });
       if (!organization) throw new NotFoundError('Organization not found');
       if (organization.status === status) {
@@ -249,7 +250,7 @@ export class PlatformService {
   }
 
   async listUsers(query: { q?: string; status?: string; page: number; pageSize: number }) {
-    return withPlatformAccess(this.db, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const where = {
         deletedAt: null,
         ...(query.status
@@ -300,7 +301,7 @@ export class PlatformService {
     page: number;
     pageSize: number;
   }) {
-    return withPlatformAccess(this.db, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const where = {
         ...(query.action ? { action: { contains: query.action, mode: 'insensitive' as const } } : {}),
         ...(query.resourceType ? { resourceType: query.resourceType } : {}),

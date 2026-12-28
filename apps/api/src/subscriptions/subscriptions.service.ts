@@ -3,7 +3,7 @@ import { withPlatformAccess, withTenant, type DatabaseClient, type TenantTransac
 import { ForbiddenError, NotFoundError, ValidationError } from '@scaleon/shared';
 import { AuditService } from '../audit/audit.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
-import { DB_CLIENT } from '../database/database.service';
+import { DB_CLIENT, PLATFORM_DB_CLIENT, type PlatformDatabaseClient } from '../database/database.service';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -25,6 +25,7 @@ function organizationOf(auth: AuthContext): string {
 export class SubscriptionsService {
   constructor(
     @Inject(DB_CLIENT) private readonly db: DatabaseClient,
+    @Inject(PLATFORM_DB_CLIENT) private readonly platform: PlatformDatabaseClient,
     private readonly audit: AuditService,
   ) {}
 
@@ -116,7 +117,7 @@ export class SubscriptionsService {
   }
 
   async listPlans() {
-    return withPlatformAccess(this.db, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const plans = await tx.plan.findMany({
         orderBy: [{ sortOrder: 'asc' }, { priceMonthly: 'asc' }],
         include: { planFeatures: { include: { feature: true } } },
@@ -144,7 +145,7 @@ export class SubscriptionsService {
   }
 
   async listSubscriptions(query: { page: number; pageSize: number; status?: string }) {
-    return withPlatformAccess(this.db, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const where = query.status
         ? { status: query.status as 'trialing' | 'active' | 'past_due' | 'cancelled' | 'suspended' }
         : {};
@@ -198,7 +199,7 @@ export class SubscriptionsService {
     meta: RequestMeta,
   ) {
     if (!UUID_PATTERN.test(organizationId)) throw new NotFoundError('Organization not found');
-    return withPlatformAccess(this.db, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const organization = await tx.organization.findFirst({ where: { id: organizationId, deletedAt: null }, select: { id: true } });
       if (!organization) throw new NotFoundError('Organization not found');
       const plan = await tx.plan.findUnique({ where: { id: input.planId } });

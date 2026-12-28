@@ -7,7 +7,7 @@ import {
 } from '@scaleon/permissions';
 import type { DatabaseClient } from './client';
 import { SystemCatalog, type FeatureSeed } from './system-catalog';
-import { withPlatformAccess, type TenantTransaction } from './tenant';
+import { asPlatformClient, withPlatformAccess, type TenantTransaction } from './tenant';
 
 export interface SeedSummary {
   permissions: number;
@@ -180,7 +180,8 @@ export async function seedDatabase(
   const platformRoles = options.platformRoles ?? PLATFORM_ROLE_TEMPLATES;
   const features = options.features ?? SystemCatalog.features;
 
-  return withPlatformAccess(client, async (tx) => {
+  // Seeds run as the owner login, which the migration makes a member of scaleon_rls_bypass.
+  return withPlatformAccess(asPlatformClient(client), async (tx) => {
     const permissionIds = await seedPermissions(tx, permissions);
 
     let rolePermissions = 0;

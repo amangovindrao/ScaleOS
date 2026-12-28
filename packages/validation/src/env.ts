@@ -18,6 +18,12 @@ export const apiEnvSchema = z.object({
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   API_HOST: z.string().min(1).default('0.0.0.0'),
   DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, 'Must be a PostgreSQL connection URL'),
+  /** Login for tenant requests (member of scaleon_rw only). Falls back to DATABASE_URL in development. */
+  DATABASE_URL_APP: optionalString(z.string().regex(/^postgres(ql)?:\/\//, 'Must be a PostgreSQL connection URL')),
+  /** Login for the few cross-tenant paths (member of scaleon_rw and scaleon_rls_bypass). */
+  DATABASE_URL_PLATFORM: optionalString(
+    z.string().regex(/^postgres(ql)?:\/\//, 'Must be a PostgreSQL connection URL'),
+  ),
   REDIS_URL: optionalString(z.string().regex(/^rediss?:\/\//, 'Must be a Redis connection URL')),
   CORS_ORIGINS: optionalString(z.string().min(1)),
   LOG_LEVEL: logLevelSchema.default('info'),

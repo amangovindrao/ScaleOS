@@ -12,7 +12,7 @@ import type {
 import { ConflictError, NotFoundError, ValidationError } from '@scaleon/shared';
 import { AuditService } from '../audit/audit.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
-import { DB_CLIENT } from '../database/database.service';
+import { DB_CLIENT, PLATFORM_DB_CLIENT, type PlatformDatabaseClient } from '../database/database.service';
 import {
   asText,
   auditResource,
@@ -32,6 +32,7 @@ function hashKey(rawKey: string): string {
 export class RecruitmentService {
   constructor(
     @Inject(DB_CLIENT) private readonly db: DatabaseClient,
+    @Inject(PLATFORM_DB_CLIENT) private readonly platform: PlatformDatabaseClient,
     private readonly audit: AuditService,
   ) {}
 
@@ -676,7 +677,7 @@ export class RecruitmentService {
   private async resolvePortalKey(rawKey: string): Promise<{ organizationId: string; keyId: string } | null> {
     if (!rawKey) return null;
     const keyHash = hashKey(rawKey);
-    return withPlatformAccess(this.db, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const key = await tx.careerPortalKey.findFirst({ where: { keyHash, isActive: true, revokedAt: null } });
       if (!key) return null;
       await tx.careerPortalKey.update({ where: { id: key.id }, data: { lastUsedAt: new Date() } });

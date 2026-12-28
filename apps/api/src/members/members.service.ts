@@ -13,7 +13,7 @@ import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { generateToken, hashToken } from '../auth/crypto';
 import { EmailService, type EmailDeliveryResult } from '../auth/email.service';
 import { markInvitationRevoked, touchInvitationSent } from '../common/sql-extensions';
-import { DB_CLIENT } from '../database/database.service';
+import { DB_CLIENT, PLATFORM_DB_CLIENT, type PlatformDatabaseClient } from '../database/database.service';
 
 export interface MemberRoleView {
   id: string;
@@ -119,6 +119,7 @@ function allowedEmailDomains(securitySettings: unknown): string[] {
 export class MembersService {
   constructor(
     @Inject(DB_CLIENT) private readonly database: DatabaseClient,
+    @Inject(PLATFORM_DB_CLIENT) private readonly platform: PlatformDatabaseClient,
     private readonly audit: AuditService,
     private readonly email: EmailService,
   ) {}
@@ -322,7 +323,7 @@ export class MembersService {
       } satisfies InvitationView;
     });
 
-    const organization = await withPlatformAccess(this.database, (tx) =>
+    const organization = await withPlatformAccess(this.platform, (tx) =>
       tx.organization.findUnique({ where: { id: organizationId }, select: { name: true } }),
     );
     const invitationUrl = `${config.webUrl}/accept-invitation?token=${encodeURIComponent(token)}`;
@@ -447,7 +448,7 @@ export class MembersService {
       return updated;
     });
 
-    const organization = await withPlatformAccess(this.database, (tx) =>
+    const organization = await withPlatformAccess(this.platform, (tx) =>
       tx.organization.findUnique({ where: { id: organizationId }, select: { name: true } }),
     );
     const invitationUrl = `${config.webUrl}/accept-invitation?token=${encodeURIComponent(token)}`;

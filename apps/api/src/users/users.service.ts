@@ -6,7 +6,7 @@ import { NotFoundError, ValidationError } from '@scaleon/shared';
 import { AuditService } from '../audit/audit.service';
 import { getAuthConfig } from '../auth/auth-config';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
-import { DB_CLIENT } from '../database/database.service';
+import { DB_CLIENT, PLATFORM_DB_CLIENT, type PlatformDatabaseClient } from '../database/database.service';
 
 const AVATAR_TYPES: Record<string, { ext: string; signature: number[] }> = {
   'image/png': { ext: 'png', signature: [0x89, 0x50, 0x4e, 0x47] },
@@ -47,6 +47,7 @@ function readPreferences(value: unknown): Record<string, unknown> {
 export class UsersService {
   constructor(
     @Inject(DB_CLIENT) private readonly db: DatabaseClient,
+    @Inject(PLATFORM_DB_CLIENT) private readonly platform: PlatformDatabaseClient,
     private readonly audit: AuditService,
   ) {}
 
@@ -73,11 +74,11 @@ export class UsersService {
   }
 
   async getProfile(auth: AuthContext): Promise<ProfileView> {
-    return withPlatformAccess(this.db, async (tx) => this.loadProfile(tx, auth.user.id));
+    return withPlatformAccess(this.platform, async (tx) => this.loadProfile(tx, auth.user.id));
   }
 
   async updateProfile(auth: AuthContext, input: UpdateProfileInput, meta: RequestMeta): Promise<{ profile: ProfileView }> {
-    return withPlatformAccess(this.db, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const user = await tx.user.findFirst({
         where: { id: auth.user.id, deletedAt: null },
         include: { profile: true },
@@ -171,7 +172,7 @@ export class UsersService {
     }
     await writeFile(join(this.avatarDir(), `${auth.user.id}.${type.ext}`), buffer);
     const version = Date.now().toString(36);
-    return withPlatformAccess(this.db, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const profile = await tx.userProfile.findUnique({ where: { userId: auth.user.id } });
       const preferences = { ...readPreferences(profile?.preferences), avatarUrl: `/api/v1/users/me/avatar?v=${version}`, avatarExt: type.ext };
       if (profile) {
@@ -195,7 +196,7 @@ export class UsersService {
   }
 
   async readAvatar(auth: AuthContext): Promise<{ buffer: Buffer; contentType: string }> {
-    return withPlatformAccess(this.db, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const profile = await tx.userProfile.findUnique({ where: { userId: auth.user.id } });
       const preferences = readPreferences(profile?.preferences);
       const ext = typeof preferences.avatarExt === 'string' ? preferences.avatarExt : null;
@@ -216,7 +217,7 @@ export class UsersService {
     for (const type of Object.values(AVATAR_TYPES)) {
       await rm(join(this.avatarDir(), `${auth.user.id}.${type.ext}`), { force: true });
     }
-    return withPlatformAccess(this.db, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const profile = await tx.userProfile.findUnique({ where: { userId: auth.user.id } });
       if (profile) {
         const preferences = readPreferences(profile.preferences);

@@ -5,7 +5,7 @@ import { withPlatformAccess } from '@scaleon/database';
 import { ConflictError, NotFoundError, ValidationError } from '@scaleon/shared';
 import { AuditService } from '../audit/audit.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
-import { DB_CLIENT } from '../database/database.service';
+import { DB_CLIENT, PLATFORM_DB_CLIENT, type PlatformDatabaseClient } from '../database/database.service';
 import { CredentialCryptoService } from '../integrations/credential-crypto';
 import {
   formatCents,
@@ -79,6 +79,7 @@ export class GatewaysService {
 
   constructor(
     @Inject(DB_CLIENT) private readonly db: DatabaseClient,
+    @Inject(PLATFORM_DB_CLIENT) private readonly platform: PlatformDatabaseClient,
     private readonly audit: AuditService,
   ) {}
 
@@ -374,7 +375,7 @@ export class GatewaysService {
     rawBody: string,
     parsedBody: unknown,
   ) {
-    const connection = await withPlatformAccess(this.db, (tx) =>
+    const connection = await withPlatformAccess(this.platform, (tx) =>
       tx.financeGatewayConnection.findUnique({ where: { id: connectionId } }),
     );
     if (!connection) throw new NotFoundError('Gateway connection not found');

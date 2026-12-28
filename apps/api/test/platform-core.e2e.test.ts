@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import { createPrismaClient, withPlatformAccess, type DatabaseClient } from '@scaleon/database';
+import { asPlatformClient, createPrismaClient, withPlatformAccess, type DatabaseClient } from '@scaleon/database';
 import { AppModule } from '../src/app.module';
 import { hashPassword } from '../src/auth/crypto';
 
@@ -275,13 +275,13 @@ suite('Platform core end-to-end', () => {
   });
 
   it('protects platform administration and audits suspension', async () => {
-    const role = await withPlatformAccess(db, async (tx) =>
+    const role = await withPlatformAccess(asPlatformClient(db), async (tx) =>
       tx.role.findFirst({ where: { organizationId: null, scope: 'platform', key: 'platform_super_admin', deletedAt: null }, select: { id: true } }),
     );
     if (!role) return;
     _hasPlatformRole = true;
     const passwordHash = await hashPassword(password);
-    const adminUser = await withPlatformAccess(db, async (tx) => {
+    const adminUser = await withPlatformAccess(asPlatformClient(db), async (tx) => {
       const user = await tx.user.create({
         data: { email: platformEmail, passwordHash, status: 'active', emailVerifiedAt: new Date() },
       });

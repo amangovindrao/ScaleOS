@@ -14,7 +14,7 @@ import {
   saveOrganizationSettingExtras,
   type OrganizationProfile,
 } from '../common/sql-extensions';
-import { DB_CLIENT } from '../database/database.service';
+import { DB_CLIENT, PLATFORM_DB_CLIENT, type PlatformDatabaseClient } from '../database/database.service';
 
 const DAY_CODES = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -195,6 +195,7 @@ function metaFields(meta: RequestMeta) {
 export class OrganizationsService {
   constructor(
     @Inject(DB_CLIENT) private readonly database: DatabaseClient,
+    @Inject(PLATFORM_DB_CLIENT) private readonly platform: PlatformDatabaseClient,
     private readonly audit: AuditService,
   ) {}
 
@@ -218,7 +219,7 @@ export class OrganizationsService {
     const organizationId = randomUUID();
     const now = new Date();
 
-    return withPlatformAccess(this.database, async (tx) => {
+    return withPlatformAccess(this.platform, async (tx) => {
       const baseSlug = slugify(name);
       let slug = baseSlug;
       for (let attempt = 0; attempt < 50; attempt += 1) {
@@ -406,7 +407,7 @@ export class OrganizationsService {
   }
 
   async listForUser(auth: AuthContext) {
-    const memberships = await withPlatformAccess(this.database, async (tx) =>
+    const memberships = await withPlatformAccess(this.platform, async (tx) =>
       tx.organizationMembership.findMany({
         where: {
           userId: auth.user.id,
