@@ -1,185 +1,82 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Alert, Badge, Button, Card, Input } from '@scaleon/ui';
-import { api, describeError } from '@/lib/api';
-import type { DashboardResponse } from '@/lib/types';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useState } from 'react';
+import { Badge, type BadgeVariant } from '@scaleon/ui';
+import { Icon } from '@/components/icons';
 import { useSession } from '@/components/SessionProvider';
-import { ErrorBanner, PageHeader, Skeleton, formatDateTime, selectClass } from '@/components/ui';
+import { useWorkspace } from '@/components/WorkspaceProvider';
+import { ErrorState, LinkButton, PageHeader, Skeleton, StatTile } from '@/components/ui';
+import { api } from '@/lib/api';
+import { describeAuditAction, formatShortDate, greeting, timeAgo } from '@/lib/format';
+import type { DashboardResponse } from '@/lib/types';
 
-const WORKING_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+/** Where each setup step is done, and the permission needed to open that page. */
+const CHECKLIST_LINKS: Record<string, { href: string; permission: string }> = {
+  profile: { href: '/settings', permission: 'platform.organization.manage' },
+  branding: { href: '/settings?tab=branding', permission: 'platform.organization.manage' },
+  departments: { href: '/departments', permission: 'platform.departments.create' },
+  teams: { href: '/teams', permission: 'platform.teams.create' },
+  members: { href: '/members?tab=invitations', permission: 'platform.members.create' },
+  roles: { href: '/roles', permission: 'platform.roles.read' },
+};
 
-function CreateOrganizationForm() {
-  const { refresh } = useSession();
-  const [form, setForm] = useState({
-    name: '',
-    businessType: '',
-    website: '',
-    contactEmail: '',
-    timezone: 'Asia/Kolkata',
-    currency: 'INR',
-    dateFormat: 'DD/MM/YYYY',
-    timeFormat: '12h' as '12h' | '24h',
-  });
-  const [workingDays, setWorkingDays] = useState<string[]>(['mon', 'tue', 'wed', 'thu', 'fri']);
-  const [error, setError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
-  const [success, setSuccess] = useState<string | null>(null);
+const SUBSCRIPTION_STATUS: Record<string, { label: string; variant: BadgeVariant }> = {
+  trialing: { label: 'Trial', variant: 'info' },
+  active: { label: 'Active', variant: 'paid' },
+  past_due: { label: 'Payment due', variant: 'due' },
+  canceled: { label: 'Cancelled', variant: 'neutral' },
+};
 
-  const onSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    setError(null);
-    setFieldErrors({});
-    setBusy(true);
-    try {
-      await api('/organizations', {
-        method: 'POST',
-        body: {
-          name: form.name.trim(),
-          businessType: form.businessType.trim() || null,
-          website: form.website.trim() || null,
-          contactEmail: form.contactEmail.trim() || null,
-          timezone: form.timezone.trim() || undefined,
-          currency: form.currency.trim().toUpperCase() || undefined,
-          dateFormat: form.dateFormat,
-          timeFormat: form.timeFormat,
-          workingDays,
-        },
-      });
-      await refresh();
-      setSuccess(form.name.trim());
-    } catch (err) {
-      const detail = describeError(err);
-      setError(detail);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (success) {
-    return (
-      <Card header={<h2 className="text-base font-semibold text-text">Organization created</h2>}>
-        <Alert variant="success">
-          {success} is ready. Use the organization switcher in the header if you belong to more than one workspace.
-        </Alert>
-      </Card>
-    );
-  }
-
-  return (
-    <Card
-      header={
-        <div>
-          <h2 className="text-base font-semibold text-text">Create your organization</h2>
-          <p className="mt-0.5 text-sm text-text-muted">Every registered business operates inside its own isolated workspace.</p>
-        </div>
-      }
-    >
-      {error ? (
-        <div className="mb-4">
-          <Alert variant="danger">{error}</Alert>
-        </div>
-      ) : null}
-      <form onSubmit={(event) => { void onSubmit(event); }} className="space-y-4">
-        <Input
-          label="Organization name"
-          required
-          value={form.name}
-          onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
-          placeholder="Northstar Digital"
-          error={fieldErrors.name}
-        />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Input label="Business type" value={form.businessType} onChange={(event) => setForm((prev) => ({ ...prev, businessType: event.target.value }))} placeholder="Marketing agency" />
-          <Input label="Website" value={form.website} onChange={(event) => setForm((prev) => ({ ...prev, website: event.target.value }))} placeholder="https://example.com" />
-          <Input label="Contact email" type="email" value={form.contactEmail} onChange={(event) => setForm((prev) => ({ ...prev, contactEmail: event.target.value }))} />
-          <Input label="Time zone" value={form.timezone} onChange={(event) => setForm((prev) => ({ ...prev, timezone: event.target.value }))} placeholder="Asia/Kolkata" />
-          <Input label="Currency" value={form.currency} onChange={(event) => setForm((prev) => ({ ...prev, currency: event.target.value.toUpperCase().slice(0, 3) }))} placeholder="INR" />
-          <label className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium text-text">Time format</span>
-            <select className={selectClass} value={form.timeFormat} onChange={(event) => setForm((prev) => ({ ...prev, timeFormat: event.target.value as '12h' | '24h' }))}>
-              <option value="12h">12-hour</option>
-              <option value="24h">24-hour</option>
-            </select>
-          </label>
-        </div>
-        <fieldset>
-          <legend className="text-sm font-medium text-text">Working days</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {WORKING_DAYS.map((day) => {
-              const checked = workingDays.includes(day);
-              return (
-                <label key={day} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-border-strong px-3 text-sm capitalize has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 accent-[var(--s-color-primary)]"
-                    checked={checked}
-                    onChange={() => setWorkingDays((prev) => (checked ? prev.filter((item) => item !== day) : [...prev, day]))}
-                  />
-                  {day}
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
-        <Button type="submit" loading={busy}>
-          Create organization
-        </Button>
-      </form>
-    </Card>
-  );
-}
-
-export default function DashboardPage() {
+export default function AgencyHomePage() {
+  const router = useRouter();
   const { me, can } = useSession();
-  const hasOrg = Boolean(me?.activeOrganizationId);
+  const { mode, locale } = useWorkspace();
   const [data, setData] = useState<DashboardResponse | null>(null);
-  const [loading, setLoading] = useState(hasOrg);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    if (!hasOrg) return;
     setLoading(true);
     setError(null);
     try {
       setData(await api<DashboardResponse>('/organizations/current/dashboard'));
     } catch (err) {
-      setError(describeError(err));
+      setError(err);
     } finally {
       setLoading(false);
     }
-  }, [hasOrg]);
+  }, []);
 
   useEffect(() => {
+    if (mode === 'freelancer') {
+      router.replace('/today');
+      return;
+    }
     const handle = setTimeout(() => {
       void load();
     }, 0);
     return () => clearTimeout(handle);
-  }, [load]);
+  }, [mode, router, load]);
 
-  if (!hasOrg) {
-    return (
-      <div className="space-y-6">
-        <PageHeader
-          title="Welcome to ScaleOn OS"
-          description="You are not part of an organization yet. Create one to start configuring departments, inviting your team and managing work."
-        />
-        <div className="max-w-2xl">
-          <CreateOrganizationForm />
-        </div>
-      </div>
-    );
-  }
+  if (mode === 'freelancer') return null;
+
+  const now = new Date();
+  const firstName = me?.user.firstName || 'there';
+  const invite = can('platform.members.create') ? (
+    <LinkButton href="/members?tab=invitations" icon="plus">
+      Invite a teammate
+    </LinkButton>
+  ) : null;
 
   if (loading && !data) {
     return (
-      <div className="space-y-6">
-        <Skeleton className="h-9 w-56" />
+      <div className="space-y-8" role="status" aria-label="Loading home">
+        <Skeleton className="h-10 w-72" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, index) => (
-            <Skeleton key={index} className="h-24" />
+            <Skeleton key={index} className="h-28" />
           ))}
         </div>
         <Skeleton className="h-64" />
@@ -189,9 +86,13 @@ export default function DashboardPage() {
 
   if (error && !data) {
     return (
-      <div className="space-y-4">
-        <PageHeader title="Dashboard" />
-        <ErrorBanner message={error} onRetry={() => void load()} />
+      <div className="space-y-8">
+        <PageHeader title={`${greeting(now)}, ${firstName}`} />
+        <ErrorState
+          title="We couldn’t load your home screen"
+          error={error}
+          onRetry={() => void load()}
+        />
       </div>
     );
   }
@@ -199,138 +100,198 @@ export default function DashboardPage() {
   if (!data) return null;
 
   const org = data.organization;
-  const isEmpty = data.counts.members <= 1 && data.counts.departments === 0 && data.counts.teams === 0;
+  const done = data.checklist.filter((item) => item.done).length;
+  const total = data.checklist.length;
+  const allDone = total > 0 && done === total;
   const stats = [
-    { label: 'Members', value: data.counts.members, href: can('platform.members.read') ? '/members' : undefined },
-    { label: 'Departments', value: data.counts.departments, href: can('platform.departments.read') ? '/departments' : undefined },
-    { label: 'Teams', value: data.counts.teams, href: can('platform.teams.read') ? '/teams' : undefined },
-    { label: 'Pending invitations', value: data.counts.pendingInvitations ?? 0, href: can('platform.members.read') ? '/members?tab=invitations' : undefined },
+    {
+      label: 'Members',
+      value: data.counts.members,
+      href: can('platform.members.read') ? '/members' : undefined,
+    },
+    {
+      label: 'Departments',
+      value: data.counts.departments,
+      href: can('platform.departments.read') ? '/departments' : undefined,
+    },
+    {
+      label: 'Teams',
+      value: data.counts.teams,
+      href: can('platform.teams.read') ? '/teams' : undefined,
+    },
+    ...(data.counts.pendingInvitations === null
+      ? []
+      : [
+          {
+            label: 'Invites waiting',
+            value: data.counts.pendingInvitations,
+            href: can('platform.members.read') ? '/members?tab=invitations' : undefined,
+          },
+        ]),
   ];
+  const subscription = data.subscription
+    ? (SUBSCRIPTION_STATUS[data.subscription.status] ?? {
+        label: data.subscription.status,
+        variant: 'neutral' as const,
+      })
+    : null;
 
   return (
     <div className="space-y-8">
       <PageHeader
-        title={org.name}
-        description={org.profile.description || 'Organization overview and configuration status.'}
-        actions={
-          <>
-            <Badge variant={org.status === 'active' ? 'success' : org.status === 'suspended' ? 'danger' : 'warning'}>{org.status}</Badge>
-            {can('platform.organization.manage') ? (
-              <Link href="/settings" className="inline-flex h-10 items-center rounded-md border border-border-strong px-4 text-sm font-medium text-text hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-focus-ring">
-                Organization settings
-              </Link>
-            ) : null}
-          </>
+        title={`${greeting(now)}, ${firstName}`}
+        description={
+          allDone
+            ? `${org.name} is set up. Here’s what’s happening.`
+            : `${org.name} is ${done} of ${total} steps from fully set up.`
         }
+        actions={invite}
       />
 
-      {isEmpty ? (
-        <Alert variant="info" title="Your organization is ready.">
-          Start by configuring your departments and inviting your team.
-        </Alert>
-      ) : null}
-
-      <section aria-label="Organization stats" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {stats.map((stat) => {
-          const body = (
-            <Card>
-              <p className="text-sm text-text-muted">{stat.label}</p>
-              <p className="mt-1 text-3xl font-semibold tabular-nums tracking-tight text-text">{stat.value}</p>
-            </Card>
-          );
-          return stat.href ? (
-            <Link key={stat.label} href={stat.href} className="block rounded-lg transition-shadow hover:shadow-sm focus-visible:outline-2 focus-visible:outline-focus-ring">
-              {body}
-            </Link>
-          ) : (
-            <div key={stat.label}>{body}</div>
-          );
-        })}
+      <section aria-label="Team at a glance" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {stats.map((stat) => (
+          <StatTile
+            key={stat.label}
+            label={stat.label}
+            tone="primary"
+            value={<span className="tabular-nums">{stat.value}</span>}
+            href={stat.href}
+          />
+        ))}
       </section>
 
       <div className="grid gap-6 lg:grid-cols-5">
-        <section className="lg:col-span-3">
-          <Card
-            header={
-              <div>
-                <h2 className="text-base font-semibold text-text">Configuration checklist</h2>
-                <p className="mt-0.5 text-sm text-text-muted">Complete these steps to get your workspace ready.</p>
-              </div>
-            }
-          >
-            <ul className="divide-y divide-border">
-              {data.checklist.map((item) => (
-                <li key={item.key} className="flex items-center justify-between gap-3 py-3 text-sm">
-                  <span className={item.done ? 'text-text' : 'text-text-muted'}>{item.label}</span>
-                  <Badge variant={item.done ? 'success' : 'neutral'}>{item.done ? 'Done' : 'To do'}</Badge>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </section>
-        <section className="lg:col-span-2 space-y-6">
-          <Card header={<h2 className="text-base font-semibold text-text">Subscription</h2>}>
-            {data.subscription ? (
-              <dl className="space-y-2 text-sm">
-                <div className="flex justify-between gap-2">
-                  <dt className="text-text-muted">Plan</dt>
-                  <dd className="font-medium text-text">{data.subscription.planName}</dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-text-muted">Status</dt>
-                  <dd>
-                    <Badge variant={data.subscription.status === 'active' ? 'success' : data.subscription.status === 'trialing' ? 'info' : 'warning'}>
-                      {data.subscription.status}
-                    </Badge>
-                  </dd>
-                </div>
-                {data.subscription.trialEndsAt ? (
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-text-muted">Trial ends</dt>
-                    <dd className="text-text">{formatDateTime(data.subscription.trialEndsAt)}</dd>
-                  </div>
-                ) : null}
-              </dl>
-            ) : (
-              <p className="text-sm text-text-muted">No subscription plan is assigned yet. A platform administrator can configure one.</p>
-            )}
-          </Card>
-        </section>
-      </div>
-
-      <section>
-        <Card
-          header={
-            <div>
-              <h2 className="text-base font-semibold text-text">Recent activity</h2>
-              <p className="mt-0.5 text-sm text-text-muted">Audit events recorded for this organization.</p>
-            </div>
-          }
-          footer={
-            can('platform.audit.read') ? (
-              <Link href="/settings?tab=security" className="text-sm font-medium text-primary underline-offset-2 hover:underline">
-                View security logs
-              </Link>
-            ) : undefined
-          }
+        <section
+          aria-labelledby="setup-title"
+          className="rounded-xl border border-border bg-surface p-5 shadow-e1 lg:col-span-3"
         >
-          {data.recentActivity.length === 0 ? (
-            <p className="text-sm text-text-muted">No activity has been recorded yet. Actions like inviting members or creating departments will appear here.</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {data.recentActivity.map((event) => (
-                <li key={event.id} className="flex flex-col gap-1 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
-                  <span className="font-medium text-text">{event.action}</span>
-                  <span className="text-xs text-text-muted">
-                    {event.resourceType}
-                    {event.resourceId ? ` · ${event.resourceId.slice(0, 8)}` : ''} · {formatDateTime(event.createdAt)}
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="setup-title" className="text-lg font-semibold text-text">
+              {allDone ? 'Setup complete' : 'Getting set up'}
+            </h2>
+            <span className="text-sm font-semibold tabular-nums text-text-muted">
+              {done} of {total} done
+            </span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label="Setup progress"
+            aria-valuemin={0}
+            aria-valuemax={total}
+            aria-valuenow={done}
+            className="mt-3 h-2.5 overflow-hidden rounded-full bg-surface-sunken shadow-[inset_0_1px_2px_rgba(23,33,58,0.12)]"
+          >
+            <div
+              className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
+              style={{ width: `${total ? (done / total) * 100 : 0}%` }}
+            />
+          </div>
+          <ul className="mt-4 divide-y divide-border">
+            {data.checklist.map((item) => {
+              const link = CHECKLIST_LINKS[item.key];
+              const canOpen = link && can(link.permission);
+              return (
+                <li key={item.key} className="flex items-center gap-3 py-3">
+                  <span
+                    aria-hidden="true"
+                    className={
+                      item.done
+                        ? 'flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-paid-soft text-paid'
+                        : 'h-6 w-6 shrink-0 rounded-full border-2 border-border-strong'
+                    }
+                  >
+                    {item.done ? <Icon name="check" className="h-4 w-4" /> : null}
                   </span>
+                  <span
+                    className={
+                      item.done
+                        ? 'min-w-0 flex-1 text-sm text-text-muted'
+                        : 'min-w-0 flex-1 text-sm font-semibold text-text'
+                    }
+                  >
+                    <span className="sr-only">{item.done ? 'Done: ' : 'To do: '}</span>
+                    {item.label}
+                  </span>
+                  {!item.done && canOpen ? (
+                    <Link
+                      href={link.href}
+                      aria-label={`Start: ${item.label}`}
+                      className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-semibold text-primary hover:bg-primary-soft"
+                    >
+                      Start
+                      <Icon name="chevronRight" className="h-4 w-4" />
+                    </Link>
+                  ) : null}
                 </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </section>
+              );
+            })}
+          </ul>
+        </section>
+
+        <div className="space-y-6 lg:col-span-2">
+          <section
+            aria-labelledby="activity-title"
+            className="rounded-xl border border-border bg-surface p-5 shadow-e1"
+          >
+            <h2 id="activity-title" className="text-lg font-semibold text-text">
+              Recent activity
+            </h2>
+            {data.recentActivity.length === 0 ? (
+              <p className="mt-3 text-sm text-text-muted">
+                Nothing yet. Invites, new teams and setting changes will show up here.
+              </p>
+            ) : (
+              <ol className="mt-3 space-y-3">
+                {data.recentActivity.slice(0, 6).map((event) => (
+                  <li key={event.id} className="flex items-start gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-text">
+                        {describeAuditAction(event.action)}
+                      </p>
+                      <p className="text-xs text-text-muted">
+                        <time dateTime={event.createdAt}>
+                          {timeAgo(new Date(event.createdAt), now, locale)}
+                        </time>
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+
+          <section
+            aria-labelledby="plan-title"
+            className="rounded-xl border border-border bg-surface p-5 shadow-e1"
+          >
+            <h2 id="plan-title" className="text-lg font-semibold text-text">
+              Your plan
+            </h2>
+            {data.subscription && subscription ? (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-text">
+                  <span className="font-semibold">{data.subscription.planName}</span>
+                  {data.subscription.trialEndsAt ? (
+                    <span className="text-text-muted">
+                      {' '}
+                      · trial ends {formatShortDate(data.subscription.trialEndsAt, locale)}
+                    </span>
+                  ) : null}
+                </p>
+                <Badge variant={subscription.variant}>{subscription.label}</Badge>
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-text-muted">
+                No plan is set up yet. A platform administrator can add one.
+              </p>
+            )}
+          </section>
+        </div>
+      </div>
     </div>
   );
 }

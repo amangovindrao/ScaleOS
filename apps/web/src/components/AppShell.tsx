@@ -237,6 +237,7 @@ function PanelShell({ children }: { children: ReactNode }) {
         >
           {workspace.status === 'error' ? (
             <ErrorState
+              headingLevel={1}
               title="We couldn’t open your workspace"
               error={workspace.error}
               onRetry={() => void workspace.reload()}

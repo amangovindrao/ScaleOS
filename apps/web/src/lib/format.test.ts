@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { daysFrom, formatMoney, greeting, initials, plural, relativeDay } from './format';
+import {
+  daysFrom,
+  describeAuditAction,
+  formatMoney,
+  greeting,
+  initials,
+  plural,
+  relativeDay,
+  timeAgo,
+} from './format';
 
 describe('formatMoney', () => {
   it('formats whole amounts without decimals', () => {
@@ -56,5 +65,30 @@ describe('text helpers', () => {
   it('pluralises', () => {
     expect(plural(1, 'item')).toBe('1 item');
     expect(plural(3, 'item')).toBe('3 items');
+  });
+
+  it('describes audit actions in plain words', () => {
+    expect(describeAuditAction('member.invited')).toBe('Member invited');
+    expect(describeAuditAction('organization.settings_updated')).toBe(
+      'Organization settings updated',
+    );
+    expect(describeAuditAction('')).toBe('Something changed');
+  });
+});
+
+describe('timeAgo', () => {
+  const now = new Date(2026, 0, 14, 12, 0);
+  const minus = (ms: number) => new Date(now.getTime() - ms);
+
+  it('uses plain relative words', () => {
+    expect(timeAgo(minus(20_000), now)).toBe('just now');
+    expect(timeAgo(minus(5 * 60_000), now)).toBe('5 minutes ago');
+    expect(timeAgo(minus(60 * 60_000), now)).toBe('1 hour ago');
+    expect(timeAgo(minus(26 * 3_600_000), now)).toBe('yesterday');
+    expect(timeAgo(minus(6 * 86_400_000), now)).toBe('6 days ago');
+  });
+
+  it('falls back to a date after a month', () => {
+    expect(timeAgo(new Date(2025, 10, 2), now, 'en-GB')).toBe('2 Nov 2025');
   });
 });

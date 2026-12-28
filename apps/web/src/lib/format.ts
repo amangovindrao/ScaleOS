@@ -77,3 +77,23 @@ export function initials(name: string): string {
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }
+
+/** "just now", "5 minutes ago", "3 hours ago", "yesterday", "6 days ago", then a short date. */
+export function timeAgo(date: Date, now: Date, locale?: string): string {
+  const minutes = Math.round((now.getTime() - date.getTime()) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${plural(minutes, 'minute')} ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${plural(hours, 'hour')} ago`;
+  const days = Math.round(hours / 24);
+  if (days === 1) return 'yesterday';
+  if (days < 30) return `${days} days ago`;
+  return formatShortDate(date, locale);
+}
+
+/** Turns an audit action key such as "member.invited" into "Member invited". */
+export function describeAuditAction(action: string): string {
+  const words = action.split(/[._]/).filter(Boolean).join(' ').trim();
+  if (!words) return 'Something changed';
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}

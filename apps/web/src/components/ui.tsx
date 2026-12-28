@@ -180,12 +180,16 @@ export function ErrorState({
   title = 'We couldn’t load this',
   error,
   onRetry,
+  headingLevel = 2,
 }: {
   title?: string;
   error: unknown;
   onRetry?: () => void;
+  /** Use 1 when the error replaces the whole page. */
+  headingLevel?: 1 | 2;
 }) {
   const requestId = error instanceof ApiClientError ? error.requestId : null;
+  const Heading = headingLevel === 1 ? 'h1' : 'h2';
   return (
     <div
       role="alert"
@@ -197,7 +201,7 @@ export function ErrorState({
       >
         <Icon name="alert" className="h-6 w-6" />
       </span>
-      <p className="font-display text-lg font-semibold text-text">{title}</p>
+      <Heading className="font-display text-lg font-semibold text-text">{title}</Heading>
       <p className="mt-1 max-w-md text-sm text-text-muted">{describeError(error)}</p>
       {onRetry ? (
         <button
