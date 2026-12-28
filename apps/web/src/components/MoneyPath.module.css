@@ -198,8 +198,14 @@
   color: var(--s-color-text-muted);
 }
 
+/* Visually hidden on small screens but still part of the button name. */
 .meaning {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 @media (min-width: 640px) {
@@ -210,7 +216,12 @@
     font-size: 1.375rem;
   }
   .meaning {
-    display: block;
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
   }
 }
 

@@ -67,7 +67,6 @@ export function MoneyPath({
                 className={cn(styles.block, stage.amount <= 0 && styles.empty)}
                 aria-expanded={expanded}
                 aria-controls={listId}
-                aria-label={`${stage.label}: ${full}, ${plural(stage.items.length, 'item')}. ${stage.meaning}.`}
                 onClick={() => setSelected(expanded ? null : stage.id)}
                 data-stage={stage.id}
               >
@@ -79,21 +78,15 @@ export function MoneyPath({
                     <span className={cn(styles.face, styles.side)} />
                   </span>
                 </span>
-                <span className={styles.label} aria-hidden="true">
-                  {stage.label}
-                </span>
-                <span className={styles.amount} aria-hidden="true">
-                  <span className="sm:hidden">
+                <span className={styles.label}>{stage.label}</span>{' '}
+                <span className={styles.amount}>
+                  <span className="sm:hidden" aria-hidden="true">
                     {formatMoney(stage.amount, { currency, locale, compact: true })}
                   </span>
-                  <span className="hidden sm:inline">{full}</span>
-                </span>
-                <span className={styles.count} aria-hidden="true">
-                  {plural(stage.items.length, 'item')}
-                </span>
-                <span className={styles.meaning} aria-hidden="true">
-                  {stage.meaning}
-                </span>
+                  <span className="sr-only sm:not-sr-only">{full}</span>
+                </span>{' '}
+                <span className={styles.count}>{plural(stage.items.length, 'item')}</span>{' '}
+                <span className={styles.meaning}>{stage.meaning}</span>
               </button>
             </li>
           );
