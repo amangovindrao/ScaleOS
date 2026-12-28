@@ -1,0 +1,242 @@
+/*
+ * Money path: four raised CSS 3D blocks. Each block is a box with front, top and side faces.
+ * Heights come from --h-sm / --h-lg (px, set inline from blockHeights()). No WebGL.
+ * Everything still works, flat and still, under prefers-reduced-motion.
+ */
+
+.row {
+  --w: 40px;
+  --d: 18px;
+  --stage-h: 128px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  perspective: 900px;
+  perspective-origin: 50% 0%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+@media (min-width: 640px) {
+  .row {
+    --w: 72px;
+    --d: 30px;
+    --stage-h: 216px;
+  }
+}
+
+.cell {
+  position: relative;
+  min-width: 0;
+}
+
+/* Decorative chevron between blocks, sitting on the floor line. */
+.cell:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  right: -5px;
+  top: calc(var(--stage-h) - 14px);
+  width: 10px;
+  height: 10px;
+  border-top: 2px solid var(--s-color-border-strong);
+  border-right: 2px solid var(--s-color-border-strong);
+  transform: rotate(45deg);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.block {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  border: 0;
+  border-radius: var(--s-radius-lg);
+  background: transparent;
+  padding: 0 2px 10px;
+  color: var(--s-color-text);
+  cursor: pointer;
+  text-align: center;
+  transition: background-color var(--s-duration-normal) var(--s-ease-out);
+}
+
+.block:hover {
+  background: var(--s-color-surface-subtle);
+}
+
+.block:focus-visible {
+  outline: 2px solid var(--s-color-focus-ring);
+  outline-offset: 2px;
+}
+
+.block[aria-expanded='true'] {
+  background: var(--s-color-primary-soft);
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  height: var(--stage-h);
+  width: 100%;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 12px;
+}
+
+/* Soft blue-grey contact shadow on the floor. */
+.floorShadow {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: calc(var(--w) * 1.7);
+  height: 18px;
+  transform: translateX(-46%);
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba(23, 33, 58, 0.24),
+    rgba(47, 85, 230, 0.06) 60%,
+    transparent
+  );
+}
+
+.box {
+  --h: var(--h-sm);
+  position: relative;
+  width: var(--w);
+  height: var(--h);
+  transform-style: preserve-3d;
+  transform-origin: 50% 100%;
+  transform: rotateX(-18deg) rotateY(-32deg);
+  transition: transform var(--s-duration-normal) var(--s-ease-out);
+  animation: rise var(--s-duration-slow) var(--s-ease-out) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+@media (min-width: 640px) {
+  .box {
+    --h: var(--h-lg);
+  }
+}
+
+.block:hover .box {
+  transform: translateY(-4px) rotateX(-18deg) rotateY(-32deg);
+}
+
+.block[aria-expanded='true'] .box {
+  transform: translateY(-10px) rotateX(-18deg) rotateY(-32deg);
+}
+
+.face {
+  position: absolute;
+  backface-visibility: hidden;
+}
+
+.front {
+  inset: 0;
+  border-radius: 3px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 45%), var(--c);
+  transform: translateZ(calc(var(--d) / 2));
+}
+
+.top {
+  left: 0;
+  width: var(--w);
+  height: var(--d);
+  top: calc((var(--h) - var(--d)) / 2);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--c) 58%, white);
+  transform: rotateX(90deg) translateZ(calc(var(--h) / 2));
+}
+
+.side {
+  top: 0;
+  width: var(--d);
+  height: var(--h);
+  left: calc((var(--w) - var(--d)) / 2);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--c) 74%, black);
+  transform: rotateY(90deg) translateZ(calc(var(--w) / 2));
+}
+
+/* A stage with no money is a flat, empty tile. */
+.empty .box {
+  --h: 4px;
+}
+
+.empty .front,
+.empty .side {
+  background: var(--s-color-surface-sunken);
+}
+
+.empty .top {
+  background: var(--s-color-border);
+}
+
+.label {
+  margin-top: 6px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.amount {
+  font-family: var(--s-font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.count,
+.meaning {
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--s-color-text-muted);
+}
+
+.meaning {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .label {
+    font-size: 0.9375rem;
+  }
+  .amount {
+    font-size: 1.375rem;
+  }
+  .meaning {
+    display: block;
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: rotateX(-18deg) rotateY(-32deg) scaleY(0.04);
+    opacity: 0.4;
+  }
+  to {
+    transform: rotateX(-18deg) rotateY(-32deg) scaleY(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .box,
+  .block:hover .box {
+    animation: none;
+    transition: none;
+    transform: rotateX(-18deg) rotateY(-32deg);
+  }
+  .block[aria-expanded='true'] .box {
+    transition: none;
+    transform: translateY(-10px) rotateX(-18deg) rotateY(-32deg);
+  }
+  .block {
+    transition: none;
+  }
+}
