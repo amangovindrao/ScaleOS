@@ -164,6 +164,17 @@ export function ErrorBanner({ message, onRetry }: { message: string; onRetry?: (
   );
 }
 
+/** Permission-denied state: says what is missing and who can grant it, without permission keys. */
+export function NoAccess({ what, role }: { what: string; role: string }) {
+  return (
+    <EmptyState
+      icon="roles"
+      title={`You don’t have access to ${what}`}
+      description={`Ask a workspace owner or admin to give you the “${role}” role, or a role that includes ${what}.`}
+    />
+  );
+}
+
 /** Full error state for a section or page: what happened, how to recover, and a support reference. */
 export function ErrorState({
   title = 'We couldn’t load this',
