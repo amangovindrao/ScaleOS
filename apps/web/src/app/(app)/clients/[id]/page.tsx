@@ -127,18 +127,23 @@ export default function ClientDetailPage() {
         ) : (
           <ul className="mt-3 divide-y divide-border rounded-lg border border-border bg-surface">
             {client.contacts.map((person) => (
-              <li key={person.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
-                <span
-                  aria-hidden="true"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-primary"
-                >
-                  {initials(person.name)}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-text">{person.name}</p>
-                  <p className="text-sm text-text-muted">{person.role}</p>
+              <li
+                key={person.id}
+                className="flex flex-col gap-1 p-4 sm:flex-row sm:items-center sm:gap-3"
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-primary"
+                  >
+                    {initials(person.name)}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-semibold text-text">{person.name}</p>
+                    <p className="text-sm text-text-muted">{person.role}</p>
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                <div className="flex flex-col text-sm sm:flex-row sm:flex-wrap sm:gap-x-4 sm:gap-y-1">
                   {person.email ? (
                     <a
                       href={`mailto:${person.email}`}

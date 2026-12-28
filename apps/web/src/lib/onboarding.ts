@@ -37,9 +37,22 @@ export function guessCurrency(locale: string | undefined): string {
   return (region && REGION_CURRENCY[region]) || 'INR';
 }
 
+/** Legacy IANA names some browsers still report, mapped to the names people recognise. */
+const ZONE_ALIASES: Record<string, string> = {
+  'Asia/Calcutta': 'Asia/Kolkata',
+  'Asia/Katmandu': 'Asia/Kathmandu',
+  'Asia/Saigon': 'Asia/Ho_Chi_Minh',
+  'Asia/Rangoon': 'Asia/Yangon',
+  'Europe/Kiev': 'Europe/Kyiv',
+};
+
+export function canonicalTimeZone(zone: string): string {
+  return ZONE_ALIASES[zone] ?? zone;
+}
+
 export function detectTimeZone(): string {
   try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+    return canonicalTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata');
   } catch {
     return 'Asia/Kolkata';
   }

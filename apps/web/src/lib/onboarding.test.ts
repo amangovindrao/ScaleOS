@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { guessCurrency, isEmail, pickInviteRole } from './onboarding';
+import { canonicalTimeZone, guessCurrency, isEmail, pickInviteRole } from './onboarding';
+
+describe('canonicalTimeZone', () => {
+  it('maps legacy browser names to current ones', () => {
+    expect(canonicalTimeZone('Asia/Calcutta')).toBe('Asia/Kolkata');
+    expect(canonicalTimeZone('Europe/Kiev')).toBe('Europe/Kyiv');
+    expect(canonicalTimeZone('Europe/London')).toBe('Europe/London');
+  });
+});
 
 describe('guessCurrency', () => {
   it('uses the locale region', () => {
