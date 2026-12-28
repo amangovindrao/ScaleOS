@@ -87,3 +87,18 @@ See `docs/AUDIT_LOGGING.md`. Security events are audited; alerts on spikes of fa
 - Static: ESLint security rules, `pnpm audit`, secret scanning in CI (gitleaks or equivalent) once repo is hosted.
 - E2E: IDOR probes (change IDs across tenants), privilege escalation attempts, cookie flag assertions.
 - Pre-release: dependency audit, manual OWASP Top 10 walkthrough for new modules.
+
+## Prompt 1 security controls implemented
+
+- Passwords hashed with scrypt (per-password random salt); never logged or returned.
+- Session tokens are opaque 256-bit random values; only SHA-256 hashes are stored; `HttpOnly`, `SameSite=Lax`, `Secure` in production (`AUTH_COOKIE_SECURE=true`).
+- Same-origin enforcement for state-changing requests (`Origin` header allow-list) — CSRF protection without a separate token.
+- Login rate limiting (10/min per IP), forgot-password (5/min), register (10/min) via `@nestjs/throttler`; per-account exponential lockout.
+- Password reset and invitation tokens are hashed, single-use, expiring.
+- Privilege escalation guard: a user cannot assign a role or permission they do not hold; last organization owner is protected.
+- Platform Super Admin exists only via the `pnpm platform:bootstrap` CLI; registration always creates a regular user with no platform role and no organization.
+- Tenant isolation enforced by membership checks on every request and by organization-filtered queries.
+- Audit events recorded for authentication, organization, membership, role, department, team, integration, subscription and platform-admin actions; passwords and tokens are excluded.
+- Setup security headers via Helmet; `x-powered-by` disabled; `trust proxy` configurable for correct client IPs behind a proxy.
+
+Not yet implemented / external configuration required: email delivery (`EMAIL_PROVIDER=resend` + `RESEND_API_KEY`), email verification, MFA, SSO/OAuth, support impersonation (deliberately not built), scoped (department/team-level) permission evaluation in domain services, file storage for avatars (avatars are stored as validated data URLs in the database, 1 MB cap).

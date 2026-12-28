@@ -1,0 +1,453 @@
+// Lead generation, CRM pipeline, activity timeline, outreach, follow-ups and targets.
+// Every table is tenant-scoped and protected by forced RLS (see migration hardening).
+
+enum LeadPriority {
+  low
+  medium
+  high
+  urgent
+
+  @@map("lead_priority")
+}
+
+enum ProspectStage {
+  discovered
+  details_verified
+  qualified
+  assigned
+  outreach_started
+  response_received
+  followup_scheduled
+  meeting_booked
+  converted
+  disqualified
+
+  @@map("prospect_stage")
+}
+
+enum LeadActivityType {
+  lead_created
+  lead_updated
+  status_change
+  assignment_change
+  phone_call
+  email
+  whatsapp
+  meeting
+  follow_up
+  note
+  internal_comment
+  proposal
+  attachment
+  ai_summary
+  outreach
+  prospecting_stage_change
+  merge
+  import
+
+  @@map("lead_activity_type")
+}
+
+enum CommunicationChannel {
+  phone
+  email
+  whatsapp
+  meeting
+  other
+
+  @@map("communication_channel")
+}
+
+enum FollowUpStatus {
+  pending
+  completed
+  cancelled
+
+  @@map("follow_up_status")
+}
+
+enum FollowUpPriority {
+  low
+  medium
+  high
+  urgent
+
+  @@map("follow_up_priority")
+}
+
+enum FollowUpType {
+  call
+  email
+  whatsapp
+  meeting
+  proposal
+  check_in
+  other
+
+  @@map("follow_up_type")
+}
+
+enum TemplateCategory {
+  first_introduction
+  service_pitch
+  follow_up
+  meeting_request
+  proposal_follow_up
+  re_engagement
+  custom
+
+  @@map("template_category")
+}
+
+enum CustomFieldType {
+  text
+  textarea
+  number
+  date
+  boolean
+  select
+  multi_select
+  email
+  phone
+  url
+
+  @@map("custom_field_type")
+}
+
+enum ImportStatus {
+  completed
+  completed_with_errors
+  failed
+
+  @@map("import_status")
+}
+
+enum TargetMetric {
+  leads_created
+  leads_qualified
+  outreach_logged
+  followups_completed
+  meetings_booked
+  leads_converted
+
+  @@map("target_metric")
+}
+
+model PipelineStage {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  key            String    @db.VarChar(80)
+  name           String    @db.VarChar(120)
+  description    String?
+  color          String?   @db.VarChar(20)
+  sortOrder      Int       @default(0) @map("sort_order")
+  isWon          Boolean   @default(false) @map("is_won")
+  isLost         Boolean   @default(false) @map("is_lost")
+  isSystem       Boolean   @default(false) @map("is_system")
+  isActive       Boolean   @default(true) @map("is_active")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  leads        Lead[]
+  historyTo    LeadStageHistory[]
+
+  @@unique([organizationId, key])
+  @@index([organizationId, sortOrder])
+  @@map("pipeline_stages")
+}
+
+model Lead {
+  id                  String        @id @default(uuid(7)) @db.Uuid
+  organizationId      String        @map("organization_id") @db.Uuid
+  name                String        @db.VarChar(200)
+  companyName         String?       @map("company_name") @db.VarChar(200)
+  contactPerson       String?       @map("contact_person") @db.VarChar(160)
+  email               String?       @db.VarChar(320)
+  emailNormalized     String?       @map("email_normalized") @db.VarChar(320)
+  phone               String?       @db.VarChar(40)
+  phoneNormalized     String?       @map("phone_normalized") @db.VarChar(40)
+  whatsapp            String?       @db.VarChar(40)
+  whatsappNormalized  String?       @map("whatsapp_normalized") @db.VarChar(40)
+  website             String?       @db.VarChar(300)
+  domain              String?       @db.VarChar(200)
+  industry            String?       @db.VarChar(120)
+  businessLocation    String?       @map("business_location") @db.VarChar(200)
+  companySize         String?       @map("company_size") @db.VarChar(60)
+  socialProfiles      Json          @default("{}") @map("social_profiles")
+  requiredServices    Json          @default("[]") @map("required_services")
+  estimatedBudget     Decimal?      @map("estimated_budget") @db.Decimal(18, 2)
+  budgetCurrency      String?       @map("budget_currency") @db.Char(3)
+  source              String        @default("manual") @db.VarChar(60)
+  sourceDetail        String?       @map("source_detail")
+  discoveryNotes      String?       @map("discovery_notes")
+  discoveredBy        String?       @map("discovered_by") @db.Uuid
+  ownerUserId         String?       @map("owner_user_id") @db.Uuid
+  departmentId        String?       @map("department_id") @db.Uuid
+  assignedToUserId    String?       @map("assigned_to_user_id") @db.Uuid
+  priority            LeadPriority  @default(medium)
+  stageId             String        @map("stage_id") @db.Uuid
+  prospectingStage    ProspectStage @default(discovered) @map("prospecting_stage")
+  qualifiedAt         DateTime?     @map("qualified_at") @db.Timestamptz(6)
+  convertedAt         DateTime?     @map("converted_at") @db.Timestamptz(6)
+  convertedBy         String?       @map("converted_by") @db.Uuid
+  convertedClientId   String?       @map("converted_client_id") @db.Uuid
+  convertedDealId     String?       @map("converted_deal_id") @db.Uuid
+  lastContactedAt     DateTime?     @map("last_contacted_at") @db.Timestamptz(6)
+  nextFollowUpAt      DateTime?     @map("next_follow_up_at") @db.Timestamptz(6)
+  notes               String?
+  tags                String[]      @default([])
+  customFields        Json          @default("{}") @map("custom_fields")
+  archivedAt          DateTime?     @map("archived_at") @db.Timestamptz(6)
+  archivedBy          String?       @map("archived_by") @db.Uuid
+  mergedIntoId        String?       @map("merged_into_id") @db.Uuid
+  mergedAt            DateTime?     @map("merged_at") @db.Timestamptz(6)
+  importBatchId       String?       @map("import_batch_id") @db.Uuid
+  createdBy           String?       @map("created_by") @db.Uuid
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt           DateTime?     @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  stage        PipelineStage      @relation(fields: [stageId], references: [id], onDelete: Restrict)
+  mergedInto   Lead?              @relation("LeadMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  mergedLeads  Lead[]             @relation("LeadMerge")
+  activities   LeadActivity[]
+  followUps    FollowUp[]
+  outreach     Outreach[]
+  attachments  LeadAttachment[]
+  stageHistory LeadStageHistory[]
+
+  @@index([organizationId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([organizationId, stageId])
+  @@index([organizationId, assignedToUserId])
+  @@index([organizationId, ownerUserId])
+  @@index([organizationId, departmentId])
+  @@index([organizationId, emailNormalized])
+  @@index([organizationId, phoneNormalized])
+  @@index([organizationId, whatsappNormalized])
+  @@index([organizationId, domain])
+  @@index([organizationId, nextFollowUpAt])
+  @@index([organizationId, prospectingStage])
+  @@index([organizationId, archivedAt])
+  @@map("leads")
+}
+
+model LeadCustomField {
+  id             String          @id @default(uuid(7)) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  key            String          @db.VarChar(60)
+  label          String          @db.VarChar(120)
+  fieldType      CustomFieldType @map("field_type")
+  options        String[]        @default([])
+  helpText       String?         @map("help_text") @db.VarChar(300)
+  isRequired     Boolean         @default(false) @map("is_required")
+  sortOrder      Int             @default(0) @map("sort_order")
+  isActive       Boolean         @default(true) @map("is_active")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, key])
+  @@index([organizationId, sortOrder])
+  @@map("lead_custom_fields")
+}
+
+model LeadActivity {
+  id            String              @id @default(uuid(7)) @db.Uuid
+  organizationId String             @map("organization_id") @db.Uuid
+  leadId        String              @map("lead_id") @db.Uuid
+  type          LeadActivityType
+  title         String              @db.VarChar(200)
+  description   String?
+  actorUserId   String?             @map("actor_user_id") @db.Uuid
+  actorType     ActorType           @default(user) @map("actor_type")
+  channel       CommunicationChannel?
+  direction     String?             @db.VarChar(20)
+  outcome       String?             @db.VarChar(80)
+  occurredAt    DateTime            @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  followUpId    String?             @map("follow_up_id") @db.Uuid
+  outreachId    String?             @map("outreach_id") @db.Uuid
+  relatedTaskId String?             @map("related_task_id") @db.Uuid
+  metadata      Json?
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  lead         Lead         @relation(fields: [leadId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, leadId, occurredAt(sort: Desc), id(sort: Desc)])
+  @@index([organizationId, actorUserId, occurredAt(sort: Desc)])
+  @@index([organizationId, type, occurredAt(sort: Desc)])
+  @@index([organizationId, occurredAt(sort: Desc)])
+  @@map("lead_activities")
+}
+
+model LeadStageHistory {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  leadId         String   @map("lead_id") @db.Uuid
+  fromStageId    String?  @map("from_stage_id") @db.Uuid
+  toStageId      String   @map("to_stage_id") @db.Uuid
+  changedBy      String?  @map("changed_by") @db.Uuid
+  changedAt      DateTime @default(now()) @map("changed_at") @db.Timestamptz(6)
+  note           String?
+  source         String   @default("manual") @db.VarChar(40)
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  lead         Lead          @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  toStage      PipelineStage @relation(fields: [toStageId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, leadId, changedAt(sort: Desc)])
+  @@index([organizationId, toStageId, changedAt])
+  @@map("lead_stage_history")
+}
+
+model OutreachTemplate {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  name           String           @db.VarChar(160)
+  category       TemplateCategory @default(custom)
+  channel        CommunicationChannel?
+  subject        String?          @db.VarChar(300)
+  body           String
+  variables      String[]         @default([])
+  isSystem       Boolean          @default(false) @map("is_system")
+  isActive       Boolean          @default(true) @map("is_active")
+  createdBy      String?          @map("created_by") @db.Uuid
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outreach     Outreach[]
+
+  @@index([organizationId, category])
+  @@map("outreach_templates")
+}
+
+model Outreach {
+  id                String               @id @default(uuid(7)) @db.Uuid
+  organizationId    String               @map("organization_id") @db.Uuid
+  leadId            String               @map("lead_id") @db.Uuid
+  followUpId        String?              @map("follow_up_id") @db.Uuid
+  templateId        String?              @map("template_id") @db.Uuid
+  contactPerson     String?              @map("contact_person") @db.VarChar(160)
+  channel           CommunicationChannel
+  direction         String               @default("outbound") @db.VarChar(20)
+  subject           String?              @db.VarChar(300)
+  messageSummary    String               @map("message_summary")
+  outcome           String               @db.VarChar(60)
+  nextAction        String?              @map("next_action") @db.VarChar(300)
+  nextFollowUpAt    DateTime?            @map("next_follow_up_at") @db.Timestamptz(6)
+  assignedUserId    String?              @map("assigned_user_id") @db.Uuid
+  actorUserId       String?              @map("actor_user_id") @db.Uuid
+  providerKey       String?              @map("provider_key") @db.VarChar(60)
+  providerMessageId String?              @map("provider_message_id") @db.VarChar(200)
+  deliveryStatus    String               @default("recorded") @map("delivery_status") @db.VarChar(30)
+  occurredAt        DateTime             @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  lead         Lead              @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  template     OutreachTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, leadId, occurredAt(sort: Desc)])
+  @@index([organizationId, providerKey, providerMessageId])
+  @@map("outreach")
+}
+
+model FollowUp {
+  id               String           @id @default(uuid(7)) @db.Uuid
+  organizationId   String           @map("organization_id") @db.Uuid
+  leadId           String           @map("lead_id") @db.Uuid
+  activityId       String?          @map("activity_id") @db.Uuid
+  title            String           @db.VarChar(200)
+  description      String?
+  type             FollowUpType     @default(call)
+  channel          CommunicationChannel?
+  priority         FollowUpPriority @default(medium)
+  dueAt            DateTime         @map("due_at") @db.Timestamptz(6)
+  reminderAt       DateTime?        @map("reminder_at") @db.Timestamptz(6)
+  reminderSentAt   DateTime?        @map("reminder_sent_at") @db.Timestamptz(6)
+  assignedUserId   String           @map("assigned_user_id") @db.Uuid
+  createdBy        String?          @map("created_by") @db.Uuid
+  status           FollowUpStatus   @default(pending)
+  outcome          String?
+  completedAt      DateTime?        @map("completed_at") @db.Timestamptz(6)
+  completedBy      String?          @map("completed_by") @db.Uuid
+  cancelledAt      DateTime?        @map("cancelled_at") @db.Timestamptz(6)
+  cancelReason     String?          @map("cancel_reason") @db.VarChar(300)
+  rescheduledFromId String?         @map("rescheduled_from_id") @db.Uuid
+  rescheduleCount  Int              @default(0) @map("reschedule_count")
+  escalatedAt      DateTime?        @map("escalated_at") @db.Timestamptz(6)
+  missedNotifiedAt DateTime?        @map("missed_notified_at") @db.Timestamptz(6)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  lead         Lead         @relation(fields: [leadId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, status, dueAt])
+  @@index([organizationId, assignedUserId, status, dueAt])
+  @@index([organizationId, leadId, dueAt])
+  @@map("follow_ups")
+}
+
+model LeadAttachment {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  leadId         String   @map("lead_id") @db.Uuid
+  activityId     String?  @map("activity_id") @db.Uuid
+  fileName       String   @map("file_name") @db.VarChar(255)
+  mimeType       String   @map("mime_type") @db.VarChar(120)
+  sizeBytes      Int      @map("size_bytes")
+  storageKey     String   @map("storage_key") @db.VarChar(400)
+  uploadedBy     String?  @map("uploaded_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  lead         Lead         @relation(fields: [leadId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, leadId, createdAt(sort: Desc)])
+  @@map("lead_attachments")
+}
+
+model LeadImportBatch {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  fileName       String       @map("file_name") @db.VarChar(255)
+  format         String       @db.VarChar(10)
+  status         ImportStatus
+  totalRows      Int          @map("total_rows")
+  createdCount   Int          @default(0) @map("created_count")
+  skippedCount   Int          @default(0) @map("skipped_count")
+  errorCount     Int          @default(0) @map("error_count")
+  duplicateCount Int          @default(0) @map("duplicate_count")
+  errors         Json         @default("[]")
+  duplicates     Json         @default("[]")
+  importedBy     String?      @map("imported_by") @db.Uuid
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("lead_import_batches")
+}
+
+model EmployeeTarget {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  metric         TargetMetric
+  dailyTarget    Int          @default(0) @map("daily_target")
+  weeklyTarget   Int          @default(0) @map("weekly_target")
+  updatedBy      String?      @map("updated_by") @db.Uuid
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, userId, metric])
+  @@index([organizationId, userId])
+  @@map("employee_targets")
+}

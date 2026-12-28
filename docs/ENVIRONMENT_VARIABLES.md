@@ -100,3 +100,24 @@ Legend: **R** = required for that app; **O** = optional with default; **–** = 
 
 - Never commit `.env` (git-ignored) or print its values. Use the Vault/secret manager in hosted environments.
 - Rotating `APP_ENCRYPTION_KEY` requires re-encrypting stored integration credentials with a migration script (P5).
+
+## Authentication and platform-core variables (Prompt 1)
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `APP_WEB_URL` | `http://localhost:3000` | Allowed origin for same-origin CSRF check; base for links in emails (invitations, resets) |
+| `API_INTERNAL_URL` | `http://localhost:3001` | Next.js rewrite target for `/api/*` (web app) |
+| `AUTH_SESSION_TTL_HOURS` | `168` | Session lifetime (absolute expiry) |
+| `AUTH_SESSION_COOKIE_NAME` | `scaleon_session` | Session cookie name |
+| `AUTH_COOKIE_SECURE` | `false` | Set `true` behind HTTPS in production |
+| `AUTH_COOKIE_DOMAIN` | empty | Optional cookie domain |
+| `AUTH_LOGIN_MAX_ATTEMPTS` | `5` | Failed logins before per-account lockout |
+| `AUTH_LOCKOUT_BASE_SECONDS` | `60` | Base lockout, doubling per further failure |
+| `AUTH_PASSWORD_RESET_TTL_MINUTES` | `30` | Reset token lifetime |
+| `AUTH_INVITATION_TTL_HOURS` | `168` | Invitation lifetime |
+| `AUTH_DEV_RETURN_TOKENS` | `false` | Development only (ignored in production): return reset token / invitation URL in API responses when no email provider is configured |
+| `EMAIL_PROVIDER` | `none` | `none` or `resend`. With `none`, password-reset and invitation emails are reported as not configured |
+| `RESEND_API_KEY` | empty | Required when `EMAIL_PROVIDER=resend` |
+| `EMAIL_FROM` | `ScaleOn OS <no-reply@example.com>` | Sender address when email is enabled |
+
+Invitation and password-reset delivery requires `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` and `EMAIL_FROM`; until configured the UI states that email is not set up instead of claiming an email was sent.

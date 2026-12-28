@@ -168,3 +168,20 @@ Event constants live in `packages/types/src/events.ts`; adding an event requires
 - Import boundary test: a module folder may import `foundation/*` and its own files only.
 - Every new event added to `packages/types/src/events.ts` + this catalog.
 - Every module has its spec updated when API/permissions/events change.
+
+## Prompt 1 module status and dependencies
+
+Implemented foundations that later modules depend on:
+
+- `auth` (sessions, password recovery, register/login/logout, membership resolution) — no module dependencies; used by the global guard.
+- `audit` — depends on Prisma only; called by every module.
+- `organizations` — depends on auth, audit, `@scaleon/permissions`.
+- `members` (members + invitations) — depends on organizations, rbac, structure, audit.
+- `rbac` (roles) — depends on `@scaleon/permissions`, audit.
+- `structure` (departments, teams) — depends on auth, audit, organizations.
+- `users` (profile) — depends on auth, audit.
+- `subscriptions` (plans, entitlements) — depends on organizations, audit; exposes feature checks for later modules.
+- `integrations` — depends on organizations, audit; credentials are stored as references only.
+- `platform` — depends on organizations, subscriptions, audit; platform-scope permissions only.
+
+Later modules (Prompt 2+) must depend on `organizations` for tenant context, `auth` guards and `@RequirePermissions`, `audit` for events, `subscriptions` entitlements for paid features, and `structure` for department/team scoping. No later module may query across organizations without an explicit platform permission.

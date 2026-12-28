@@ -48,8 +48,8 @@ export class NotFoundError extends AppError {
 }
 
 export class ConflictError extends AppError {
-  constructor(message = 'The request conflicts with the current state') {
-    super('CONFLICT', 409, message);
+  constructor(message = 'The request conflicts with the current state', details: ApiErrorDetail[] | null = null) {
+    super('CONFLICT', 409, message, { details });
   }
 }
 

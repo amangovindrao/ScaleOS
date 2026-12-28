@@ -119,3 +119,17 @@ Important: interactive transactions default timeout 5 s / maxWait 2 s; keep work
 - `ANALYZE` after large imports; indexes reviewed with `EXPLAIN` for new list queries.
 - Growth path: partition very large event/audit tables by month when they exceed ~50M rows; archive old outbox published rows (purge job keeps 30 days).
 - Backup/restore in `docs/DEPLOYMENT_GUIDE.md` §6.
+
+## Prompt 1 migration
+
+`database/migrations/20261220000001_platform_core/migration.sql` (expand-only, additive):
+
+- `organizations`: `description`, `business_type`, `website`, `contact_email`, `contact_phone`, `address_line1`, `address_line2`, `city`, `state`, `postal_code`, `country`, `logo_url`, `working_days` (JSONB).
+- `organization_settings`: `time_format`, `brand_secondary_color`, `default_role_key`.
+- `departments`: `description`.
+- `teams`: `objectives`, `status`, `visibility`.
+- `organization_invitations`: `team_id` (+ index), `last_sent_at`, `revoked_at`.
+
+Apply with `pnpm db:migrate:deploy`, then `pnpm db:seed` (system permissions, roles, plans, features, platform settings — no business data). Regenerate the Prisma client with `pnpm db:generate` if the client is out of date.
+
+Seed rules: the seed creates only catalog/system rows (permissions, role templates, platform roles, subscription plans, feature entitlements, platform settings). It never creates users, organizations, departments, teams, invitations or other business records.

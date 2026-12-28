@@ -19,7 +19,7 @@ const LABELS: Record<ThemePreference, string> = {
 };
 
 function getServerPreference(): ThemePreference {
-  return 'system';
+  return 'light';
 }
 
 export function ThemeToggle({ className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement>) {

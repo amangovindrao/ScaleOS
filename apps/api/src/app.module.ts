@@ -4,8 +4,25 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AllExceptionsFilter } from './common/http-exception.filter';
 import { APP_CONFIG, type AppConfig } from './config/app-config';
 import { AppConfigModule } from './config/config.module';
+import { CoreModule } from './core/core.module';
 import { HealthModule } from './health/health.module';
 import { SystemModule } from './system/system.module';
+import { AuthGuard } from './auth/auth.guard';
+import { AuthModule } from './auth/auth.module';
+import { OrganizationsModule } from './organizations/organizations.module';
+import { MembersModule } from './members/members.module';
+import { RbacModule } from './rbac/rbac.module';
+import { StructureModule } from './structure/structure.module';
+import { UsersModule } from './users/users.module';
+import { PlatformModule } from './platform/platform.module';
+import { SubscriptionsModule } from './subscriptions/subscriptions.module';
+import { IntegrationsModule } from './integrations/integrations.module';
+import { CrmModule } from './crm/crm.module';
+import { ProjectsModule } from './projects/projects.module';
+import { HrModule } from './hr/hr.module';
+import { FinanceModule } from './finance/finance.module';
+import { AnalyticsModule } from './analytics/analytics.module';
+import { AiModule } from './ai/ai.module';
 
 @Module({
   imports: [
@@ -16,10 +33,27 @@ import { SystemModule } from './system/system.module';
         { ttl: config.RATE_LIMIT_TTL_MS, limit: config.RATE_LIMIT_LIMIT },
       ],
     }),
+    CoreModule,
     HealthModule,
     SystemModule,
+    AuthModule,
+    MembersModule,
+    OrganizationsModule,
+    RbacModule,
+    StructureModule,
+    UsersModule,
+    PlatformModule,
+    SubscriptionsModule,
+    IntegrationsModule,
+    CrmModule,
+    ProjectsModule,
+    HrModule,
+    FinanceModule,
+    AnalyticsModule,
+    AiModule,
   ],
   providers: [
+    { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
   ],

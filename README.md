@@ -86,3 +86,19 @@ Not yet included (see the roadmap): authentication and sessions, organization ma
 ## License
 
 Proprietary — `UNLICENSED`. All rights reserved.
+
+## Platform Core (Prompt 1) — quick start
+
+```bash
+cp .env.example .env          # set DATABASE_URL and secrets
+pnpm install
+pnpm build                    # builds packages, database client, api, worker, web
+pnpm db:migrate:deploy        # applies migrations incl. 20261220000001_platform_core
+pnpm db:seed                  # system catalog only (permissions, roles, plans, features) — no demo data
+pnpm platform:bootstrap -- --email owner@yourcompany.com --password "<strong password>" --firstName Ada --lastName Owner
+pnpm dev                      # API :3001, web :3000, worker
+```
+
+Open http://localhost:3000, register a normal user, create an organization, then invite members. Platform Super Admin (created only by the bootstrap CLI) signs in and uses `/platform`. Details: `docs/DEPLOYMENT_GUIDE.md`, `docs/AUTHENTICATION.md`, `docs/API_STANDARDS.md`.
+
+Tests: `pnpm --filter @scaleon/api test` (unit test runs without a database; `platform-core.e2e.test.ts` runs only when `TEST_DATABASE_URL` or `DATABASE_URL` points to a migrated and seeded database).

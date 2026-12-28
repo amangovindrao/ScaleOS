@@ -95,3 +95,24 @@ Notes:
 | All other tenant FKs | RESTRICT |
 
 Hard deletes of organizations/users are not exposed in the API; lifecycle is status-based (`suspended`, `deactivated`, `archived`) plus a platform-approved erasure job.
+
+## Prompt 1 relationships added
+
+```
+Organization 1 ──< OrganizationMembership >── 1 User
+Organization 1 ──< OrganizationInvitation (invited_role_id, department_id, team_id?)
+Organization 1 ──< Department 1 ──< Team
+Department 1 ──< DepartmentMember >── 1 OrganizationMembership
+Team       1 ──< TeamMember       >── 1 OrganizationMembership
+Organization 1 ──< OrganizationSettings (1:1)
+Organization 1 ──< Subscription >── 1 Plan ──< PlanFeature >── 1 Feature
+Organization 1 ──< IntegrationConnection (provider, status, credentials_ref)
+User 1 ──< UserProfile (1:1, avatar)
+User 1 ──< Session >── 0..1 Organization (active organization)
+User 1 ──< AuthToken (password_reset, invitation acceptance)
+User 1 ──< UserRoleAssignment >── 1 Role (organization scope or platform scope)
+Role 1 ──< RolePermission >── 1 Permission
+AuditEvent ── actor User?, organization Organization?
+```
+
+A user appears once in `users`; every department/team membership references `organization_memberships`, never a duplicated profile. Departments and teams are archived via `status`/`deleted_at` (soft delete) and are never shared across organizations.

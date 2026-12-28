@@ -44,9 +44,9 @@ export const THEME_CHANGE_EVENT = 'scaleon-theme-change';
 export function readStoredTheme(): ThemePreference {
   try {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-    return isThemePreference(stored) ? stored : 'system';
+    return isThemePreference(stored) ? stored : 'light';
   } catch {
-    return 'system';
+    return 'light';
   }
 }
 
@@ -71,4 +71,4 @@ export function storeThemePreference(preference: ThemePreference): void {
 /** Inline script that applies the stored theme before first paint to prevent a flash. */
 export const themeInitScript = `(function(){try{var p=localStorage.getItem(${JSON.stringify(
   THEME_STORAGE_KEY,
-)});var d=p==='dark'||((p===null||p==='system')&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`;
+)});var d=p==='dark'||(p==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`;

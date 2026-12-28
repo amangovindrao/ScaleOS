@@ -27,6 +27,7 @@
     "db:migrate:create": "node scripts/db-migrate-create.mjs",
     "db:seed": "pnpm --filter @scaleon/permissions build && tsx database/seeds/seed.ts",
     "db:reset": "node scripts/db-reset.mjs",
+    "platform:bootstrap": "node scripts/bootstrap-owner.mjs",
     "verify:foundation": "node scripts/verify-foundation.mjs"
   },
   "devDependencies": {

@@ -1,0 +1,1037 @@
+// Phase 2B — Client management, sales pipeline, service catalogue, proposals,
+// contracts, onboarding, delivery handoff and client portal foundations.
+// Every tenant table is protected by forced RLS (see migration hardening).
+
+enum ClientStatus {
+  onboarding
+  active
+  inactive
+  paused
+  completed
+  archived
+}
+
+enum ClientActivityType {
+  note
+  call
+  email
+  whatsapp
+  meeting
+  task
+  reminder
+  follow_up
+  status_change
+  deal
+  proposal
+  contract
+  onboarding
+  handoff
+  document
+  integration
+  system
+}
+
+enum DocumentCategory {
+  general
+  proposal
+  contract_draft
+  contract_signed
+  brand_asset
+  identity
+  legal
+  other
+}
+
+enum ClientDocumentVisibility {
+  internal
+  client_portal
+}
+
+enum ServicePricingModel {
+  one_time
+  project
+  hourly
+  recurring
+}
+
+enum BillingInterval {
+  monthly
+  quarterly
+  annual
+  custom
+}
+
+enum DealStatus {
+  open
+  won
+  lost
+  cancelled
+  postponed
+}
+
+enum ProposalStatus {
+  draft
+  pending_approval
+  approved
+  sent
+  viewed
+  accepted
+  rejected
+  expired
+  withdrawn
+}
+
+enum ProposalItemKind {
+  service
+  package
+  custom
+}
+
+enum ContractStatus {
+  draft
+  pending_approval
+  approved
+  sent
+  active
+  expired
+  terminated
+  cancelled
+}
+
+enum OnboardingStatus {
+  pending
+  in_progress
+  completed
+  cancelled
+}
+
+enum OnboardingItemStatus {
+  pending
+  in_progress
+  completed
+  blocked
+  skipped
+}
+
+enum HandoffStatus {
+  draft
+  pending_approval
+  approved
+  completed
+  cancelled
+}
+
+model SalesSetting {
+  organizationId             String   @id @map("organization_id") @db.Uuid
+  requireLostReason          Boolean  @default(false) @map("require_lost_reason")
+  proposalPrefix             String   @default("PROP") @db.VarChar(16) @map("proposal_prefix")
+  contractPrefix             String   @default("CTR") @db.VarChar(16) @map("contract_prefix")
+  proposalValidityDays       Int      @default(14) @map("proposal_validity_days")
+  contractRenewalReminderDays Int     @default(30) @map("contract_renewal_reminder_days")
+  createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@map("sales_settings")
+}
+
+model Client {
+  id                      String       @id @default(uuid(7)) @db.Uuid
+  organizationId          String       @map("organization_id") @db.Uuid
+  name                    String       @db.VarChar(200)
+  nameNormalized          String?      @map("name_normalized") @db.VarChar(240)
+  logoUrl                 String?      @map("logo_url") @db.VarChar(500)
+  industry                String?      @db.VarChar(120)
+  website                 String?      @db.VarChar(300)
+  domain                  String?      @db.VarChar(200)
+  description             String?
+  status                  ClientStatus @default(onboarding)
+  ownerUserId             String?      @map("owner_user_id") @db.Uuid
+  email                   String?      @db.VarChar(320)
+  phone                   String?      @db.VarChar(40)
+  tags                    String[]     @default([])
+  customFields            Json         @default("{}") @map("custom_fields")
+  internalNotes           String?      @map("internal_notes")
+  businessAddress         Json         @default("{}") @map("business_address")
+  billingAddress          Json         @default("{}") @map("billing_address")
+  communicationPreferences Json        @default("{}") @map("communication_preferences")
+  source                  String?      @db.VarChar(60)
+  sourceDetail            String?      @map("source_detail")
+  sourceLeadId            String?      @unique @map("source_lead_id") @db.Uuid
+  convertedAt             DateTime?    @map("converted_at") @db.Timestamptz(6)
+  convertedBy             String?      @map("converted_by") @db.Uuid
+  mergedIntoId            String?      @map("merged_into_id") @db.Uuid
+  mergedAt                DateTime?    @map("merged_at") @db.Timestamptz(6)
+  createdBy               String?      @map("created_by") @db.Uuid
+  createdAt               DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  archivedAt              DateTime?    @map("archived_at") @db.Timestamptz(6)
+  deletedAt               DateTime?    @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  mergedInto   Client?            @relation("ClientMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  mergedClients Client[]          @relation("ClientMerge")
+  contacts     ClientContact[]
+  activities   ClientActivity[]
+  documents    ClientDocument[]
+  deals        Deal[]
+  proposals    Proposal[]
+  contracts    Contract[]
+  onboardings  ClientOnboarding[]
+  handoffs     DeliveryHandoff[]
+
+  @@index([organizationId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([organizationId, status])
+  @@index([organizationId, ownerUserId])
+  @@index([organizationId, nameNormalized])
+  @@index([organizationId, domain])
+  @@index([organizationId, archivedAt])
+  @@map("clients")
+}
+
+model ClientContact {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  organizationId   String   @map("organization_id") @db.Uuid
+  clientId         String   @map("client_id") @db.Uuid
+  name             String   @db.VarChar(160)
+  designation      String?  @db.VarChar(120)
+  email            String?  @db.VarChar(320)
+  emailNormalized  String?  @map("email_normalized") @db.VarChar(320)
+  phone            String?  @db.VarChar(40)
+  phoneNormalized  String?  @map("phone_normalized") @db.VarChar(40)
+  whatsapp         String?  @db.VarChar(40)
+  whatsappNormalized String? @map("whatsapp_normalized") @db.VarChar(40)
+  isPrimary        Boolean  @default(false) @map("is_primary")
+  isDecisionMaker  Boolean  @default(false) @map("is_decision_maker")
+  isBilling        Boolean  @default(false) @map("is_billing")
+  notes            String?
+  isActive         Boolean  @default(true) @map("is_active")
+  createdBy        String?  @map("created_by") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  client       Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  proposals    Proposal[]
+  contracts    Contract[]
+
+  @@index([organizationId, clientId])
+  @@index([organizationId, emailNormalized])
+  @@index([organizationId, phoneNormalized])
+  @@index([organizationId, whatsappNormalized])
+  @@map("client_contacts")
+}
+
+model ClientActivity {
+  id             String                @id @default(uuid(7)) @db.Uuid
+  organizationId String                @map("organization_id") @db.Uuid
+  clientId       String                @map("client_id") @db.Uuid
+  dealId         String?               @map("deal_id") @db.Uuid
+  proposalId     String?               @map("proposal_id") @db.Uuid
+  contractId     String?               @map("contract_id") @db.Uuid
+  type           ClientActivityType
+  title          String                @db.VarChar(200)
+  description    String?
+  actorUserId    String?               @map("actor_user_id") @db.Uuid
+  actorType      ActorType             @default(user) @map("actor_type")
+  channel        CommunicationChannel?
+  direction      String?               @db.VarChar(20)
+  occurredAt     DateTime              @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  dueAt          DateTime?             @map("due_at") @db.Timestamptz(6)
+  completedAt    DateTime?             @map("completed_at") @db.Timestamptz(6)
+  isClientVisible Boolean              @default(false) @map("is_client_visible")
+  metadata       Json?
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  client       Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  deal         Deal?        @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  proposal     Proposal?    @relation(fields: [proposalId], references: [id], onDelete: SetNull)
+  contract     Contract?    @relation(fields: [contractId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, clientId, occurredAt(sort: Desc), id(sort: Desc)])
+  @@index([organizationId, dealId, occurredAt(sort: Desc)])
+  @@index([organizationId, type, occurredAt(sort: Desc)])
+  @@map("client_activities")
+}
+
+model ClientDocument {
+  id             String                     @id @default(uuid(7)) @db.Uuid
+  organizationId String                     @map("organization_id") @db.Uuid
+  clientId       String?                    @map("client_id") @db.Uuid
+  contractId     String?                    @map("contract_id") @db.Uuid
+  dealId         String?                    @map("deal_id") @db.Uuid
+  proposalId     String?                    @map("proposal_id") @db.Uuid
+  category       DocumentCategory           @default(general)
+  visibility     ClientDocumentVisibility   @default(internal)
+  title          String                     @db.VarChar(240)
+  originalName   String                     @map("original_name") @db.VarChar(300)
+  mimeType       String                     @map("mime_type") @db.VarChar(120)
+  sizeBytes      BigInt                     @map("size_bytes")
+  storageKey     String                     @unique @map("storage_key") @db.VarChar(400)
+  checksumSha256 String                     @map("checksum_sha256") @db.VarChar(64)
+  uploadedBy     String?                    @map("uploaded_by") @db.Uuid
+  createdAt      DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  deletedAt      DateTime?                  @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  client       Client?      @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  contract     Contract?    @relation(fields: [contractId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, clientId, createdAt(sort: Desc)])
+  @@index([organizationId, contractId])
+  @@index([organizationId, visibility])
+  @@map("client_documents")
+}
+
+// ---------------------------------------------------------------------------
+// Service catalogue & pricing (tenant configurable — no global defaults)
+// ---------------------------------------------------------------------------
+
+model ServiceCategory {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String   @db.VarChar(120)
+  description    String?
+  sortOrder      Int      @default(0) @map("sort_order")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  services     Service[]
+
+  @@unique([organizationId, name])
+  @@map("service_categories")
+}
+
+model Service {
+  id                 String              @id @default(uuid(7)) @db.Uuid
+  organizationId     String              @map("organization_id") @db.Uuid
+  categoryId         String?             @map("category_id") @db.Uuid
+  name               String              @db.VarChar(200)
+  code               String?             @db.VarChar(40)
+  description        String?
+  deliverables       Json                @default("[]")
+  internalCost       Decimal             @default(0) @map("internal_cost") @db.Decimal(18, 2)
+  sellingPrice       Decimal             @default(0) @map("selling_price") @db.Decimal(18, 2)
+  currency           String              @default("INR") @db.Char(3)
+  pricingModel       ServicePricingModel @default(project) @map("pricing_model")
+  billingInterval    BillingInterval?    @map("billing_interval")
+  customIntervalDays Int?                @map("custom_interval_days")
+  taxRate            Decimal             @default(0) @map("tax_rate") @db.Decimal(5, 2)
+  taxLabel           String?             @map("tax_label") @db.VarChar(40)
+  termsAndConditions String?             @map("terms_and_conditions")
+  isActive           Boolean             @default(true) @map("is_active")
+  createdBy          String?             @map("created_by") @db.Uuid
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt          DateTime?           @map("deleted_at") @db.Timestamptz(6)
+
+  organization  Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  category      ServiceCategory?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  addons        ServiceAddon[]
+  packageItems  ServicePackageItem[]
+  proposalItems ProposalItem[]
+  dealItems     DealServiceItem[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId, categoryId])
+  @@index([organizationId, isActive])
+  @@map("services")
+}
+
+model ServiceAddon {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  serviceId      String   @map("service_id") @db.Uuid
+  name           String   @db.VarChar(160)
+  description    String?
+  price          Decimal  @default(0) @db.Decimal(18, 2)
+  currency       String   @default("INR") @db.Char(3)
+  taxRate        Decimal  @default(0) @map("tax_rate") @db.Decimal(5, 2)
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  service      Service      @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, serviceId])
+  @@map("service_addons")
+}
+
+model ServicePackage {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  organizationId  String           @map("organization_id") @db.Uuid
+  name            String           @db.VarChar(200)
+  description     String?
+  price           Decimal          @default(0) @db.Decimal(18, 2)
+  currency        String           @default("INR") @db.Char(3)
+  billingInterval BillingInterval? @map("billing_interval")
+  taxRate         Decimal          @default(0) @map("tax_rate") @db.Decimal(5, 2)
+  isActive        Boolean          @default(true) @map("is_active")
+  createdBy       String?          @map("created_by") @db.Uuid
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime?        @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  items        ServicePackageItem[]
+  proposalItems ProposalItem[]
+
+  @@index([organizationId, isActive])
+  @@map("service_packages")
+}
+
+model ServicePackageItem {
+  id             String  @id @default(uuid(7)) @db.Uuid
+  organizationId String  @map("organization_id") @db.Uuid
+  packageId      String  @map("package_id") @db.Uuid
+  serviceId      String  @map("service_id") @db.Uuid
+  quantity       Decimal @default(1) @db.Decimal(12, 3)
+  notes          String?
+
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  package      ServicePackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  service      Service        @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@unique([packageId, serviceId])
+  @@index([organizationId, packageId])
+  @@map("service_package_items")
+}
+
+// ---------------------------------------------------------------------------
+// Sales pipeline & deals
+// ---------------------------------------------------------------------------
+
+model DealStage {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  key            String   @db.VarChar(80)
+  name           String   @db.VarChar(120)
+  description    String?
+  color          String?  @db.VarChar(20)
+  sortOrder      Int      @default(0) @map("sort_order")
+  probability    Int      @default(0)
+  isWon          Boolean  @default(false) @map("is_won")
+  isLost         Boolean  @default(false) @map("is_lost")
+  isActive       Boolean  @default(true) @map("is_active")
+  isSystem       Boolean  @default(false) @map("is_system")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  deals        Deal[]
+  historyFrom  DealStageHistory[] @relation("DealStageHistoryFrom")
+  historyTo    DealStageHistory[] @relation("DealStageHistoryTo")
+
+  @@unique([organizationId, key])
+  @@index([organizationId, sortOrder])
+  @@map("deal_stages")
+}
+
+model Deal {
+  id               String     @id @default(uuid(7)) @db.Uuid
+  organizationId   String     @map("organization_id") @db.Uuid
+  name             String     @db.VarChar(200)
+  clientId         String?    @map("client_id") @db.Uuid
+  leadId           String?    @map("lead_id") @db.Uuid
+  stageId          String     @map("stage_id") @db.Uuid
+  status           DealStatus @default(open)
+  value            Decimal?   @db.Decimal(18, 2)
+  currency         String     @default("INR") @db.Char(3)
+  expectedCloseDate DateTime? @map("expected_close_date") @db.Timestamptz(6)
+  probability      Int        @default(0)
+  ownerUserId      String?    @map("owner_user_id") @db.Uuid
+  source           String?    @db.VarChar(60)
+  competitors      Json       @default("[]")
+  requirements     String?
+  objections       String?
+  internalNotes    String?    @map("internal_notes")
+  nextAction       String?    @map("next_action") @db.VarChar(300)
+  nextActionAt     DateTime?  @map("next_action_at") @db.Timestamptz(6)
+  lostReason       String?    @map("lost_reason") @db.VarChar(300)
+  outcomeNotes     String?    @map("outcome_notes")
+  wonAt            DateTime?  @map("won_at") @db.Timestamptz(6)
+  lostAt           DateTime?  @map("lost_at") @db.Timestamptz(6)
+  cancelledAt      DateTime?  @map("cancelled_at") @db.Timestamptz(6)
+  postponedUntil   DateTime?  @map("postponed_until") @db.Timestamptz(6)
+  closedBy         String?    @map("closed_by") @db.Uuid
+  createdBy        String?    @map("created_by") @db.Uuid
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime?  @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  client       Client?             @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  stage        DealStage           @relation(fields: [stageId], references: [id], onDelete: Restrict)
+  items        DealServiceItem[]
+  teamMembers  DealTeamMember[]
+  stageHistory DealStageHistory[]
+  proposals    Proposal[]
+  contracts    Contract[]
+  handoff      DeliveryHandoff?
+  activities   ClientActivity[]
+  onboardings  ClientOnboarding[]
+
+  @@index([organizationId, status, stageId])
+  @@index([organizationId, clientId])
+  @@index([organizationId, ownerUserId])
+  @@index([organizationId, expectedCloseDate])
+  @@index([organizationId, wonAt])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("deals")
+}
+
+model DealServiceItem {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  organizationId  String           @map("organization_id") @db.Uuid
+  dealId          String           @map("deal_id") @db.Uuid
+  serviceId       String?          @map("service_id") @db.Uuid
+  name            String           @db.VarChar(200)
+  description     String?
+  quantity        Decimal          @default(1) @db.Decimal(12, 3)
+  unitPrice       Decimal          @default(0) @map("unit_price") @db.Decimal(18, 2)
+  billingInterval BillingInterval? @map("billing_interval")
+  notes           String?
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  deal         Deal         @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  service      Service?     @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, dealId])
+  @@map("deal_service_items")
+}
+
+model DealTeamMember {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  dealId         String   @map("deal_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  role           String   @default("support") @db.VarChar(40)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  deal         Deal         @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@unique([dealId, userId])
+  @@index([organizationId, userId])
+  @@map("deal_team_members")
+}
+
+model DealStageHistory {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  dealId         String   @map("deal_id") @db.Uuid
+  fromStageId    String?  @map("from_stage_id") @db.Uuid
+  toStageId      String   @map("to_stage_id") @db.Uuid
+  changedBy      String?  @map("changed_by") @db.Uuid
+  note           String?
+  changedAt      DateTime @default(now()) @map("changed_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  deal         Deal         @relation(fields: [dealId], references: [id], onDelete: Restrict)
+  fromStage    DealStage?   @relation("DealStageHistoryFrom", fields: [fromStageId], references: [id], onDelete: SetNull)
+  toStage      DealStage    @relation("DealStageHistoryTo", fields: [toStageId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, dealId, changedAt(sort: Desc)])
+  @@map("deal_stage_history")
+}
+
+// ---------------------------------------------------------------------------
+// Proposals & quotations
+// ---------------------------------------------------------------------------
+
+model ProposalTemplate {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  organizationId     String   @map("organization_id") @db.Uuid
+  name               String   @db.VarChar(160)
+  description        String?
+  defaultScope       String?  @map("default_scope")
+  defaultTerms       String?  @map("default_terms")
+  defaultAssumptions String?  @map("default_assumptions")
+  defaultExclusions  String?  @map("default_exclusions")
+  defaultItems       Json     @default("[]") @map("default_items")
+  isActive           Boolean  @default(true) @map("is_active")
+  createdBy          String?  @map("created_by") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  proposals    Proposal[]
+
+  @@index([organizationId, isActive])
+  @@map("proposal_templates")
+}
+
+model Proposal {
+  id                  String         @id @default(uuid(7)) @db.Uuid
+  organizationId      String         @map("organization_id") @db.Uuid
+  number              String         @db.VarChar(40)
+  title               String         @db.VarChar(240)
+  clientId            String         @map("client_id") @db.Uuid
+  dealId              String?        @map("deal_id") @db.Uuid
+  contactId           String?        @map("contact_id") @db.Uuid
+  templateId          String?        @map("template_id") @db.Uuid
+  status              ProposalStatus @default(draft)
+  currency            String         @default("INR") @db.Char(3)
+  issueDate           DateTime       @default(now()) @map("issue_date") @db.Timestamptz(6)
+  expiryDate          DateTime?      @map("expiry_date") @db.Timestamptz(6)
+  subtotal            Decimal        @default(0) @db.Decimal(18, 2)
+  discountTotal       Decimal        @default(0) @map("discount_total") @db.Decimal(18, 2)
+  taxTotal            Decimal        @default(0) @map("tax_total") @db.Decimal(18, 2)
+  total               Decimal        @default(0) @db.Decimal(18, 2)
+  scope               String?
+  deliverables        String?
+  assumptions         String?
+  exclusions          String?
+  terms               String?
+  timeline            String?
+  milestones          Json           @default("[]")
+  notes               String?
+  currentVersion      Int            @default(0) @map("current_version")
+  approvalRequestedBy String?        @map("approval_requested_by") @db.Uuid
+  approvalRequestedAt DateTime?      @map("approval_requested_at") @db.Timestamptz(6)
+  approvedBy          String?        @map("approved_by") @db.Uuid
+  approvedAt          DateTime?      @map("approved_at") @db.Timestamptz(6)
+  approvalNote        String?        @map("approval_note")
+  sentAt              DateTime?      @map("sent_at") @db.Timestamptz(6)
+  firstViewedAt       DateTime?      @map("first_viewed_at") @db.Timestamptz(6)
+  lastViewedAt        DateTime?      @map("last_viewed_at") @db.Timestamptz(6)
+  viewCount           Int            @default(0) @map("view_count")
+  acceptedAt          DateTime?      @map("accepted_at") @db.Timestamptz(6)
+  acceptedByName      String?        @map("accepted_by_name") @db.VarChar(160)
+  acceptedByEmail     String?        @map("accepted_by_email") @db.VarChar(320)
+  acceptedContactId   String?        @map("accepted_contact_id") @db.Uuid
+  acceptedIp          String?        @map("accepted_ip") @db.VarChar(64)
+  rejectedAt          DateTime?      @map("rejected_at") @db.Timestamptz(6)
+  rejectedReason      String?        @map("rejected_reason")
+  withdrawnAt         DateTime?      @map("withdrawn_at") @db.Timestamptz(6)
+  expiredAt           DateTime?      @map("expired_at") @db.Timestamptz(6)
+  createdBy           String?        @map("created_by") @db.Uuid
+  createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt           DateTime?      @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  client       Client              @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  deal         Deal?               @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  contact      ClientContact?      @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  template     ProposalTemplate?   @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  items        ProposalItem[]
+  versions     ProposalVersion[]
+  comments     ProposalComment[]
+  shareLinks   ProposalShareLink[]
+  views        ProposalView[]
+  events       ProposalEvent[]
+  contracts    Contract[]
+  activities   ClientActivity[]
+
+  @@unique([organizationId, number])
+  @@index([organizationId, status])
+  @@index([organizationId, clientId])
+  @@index([organizationId, dealId])
+  @@index([organizationId, expiryDate])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("proposals")
+}
+
+model ProposalItem {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  organizationId  String           @map("organization_id") @db.Uuid
+  proposalId      String           @map("proposal_id") @db.Uuid
+  sortOrder       Int              @default(0) @map("sort_order")
+  kind            ProposalItemKind @default(custom)
+  serviceId       String?          @map("service_id") @db.Uuid
+  packageId       String?          @map("package_id") @db.Uuid
+  name            String           @db.VarChar(240)
+  description     String?
+  quantity        Decimal          @default(1) @db.Decimal(12, 3)
+  unitPrice       Decimal          @default(0) @map("unit_price") @db.Decimal(18, 2)
+  discountPercent Decimal          @default(0) @map("discount_percent") @db.Decimal(5, 2)
+  taxRate         Decimal          @default(0) @map("tax_rate") @db.Decimal(5, 2)
+  netAmount       Decimal          @default(0) @map("net_amount") @db.Decimal(18, 2)
+  taxAmount       Decimal          @default(0) @map("tax_amount") @db.Decimal(18, 2)
+  totalAmount     Decimal          @default(0) @map("total_amount") @db.Decimal(18, 2)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  proposal     Proposal        @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  service      Service?        @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  package      ServicePackage? @relation(fields: [packageId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, proposalId, sortOrder])
+  @@map("proposal_items")
+}
+
+model ProposalVersion {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  proposalId     String   @map("proposal_id") @db.Uuid
+  version        Int
+  snapshot       Json
+  changeSummary  String?  @map("change_summary") @db.VarChar(400)
+  createdBy      String?  @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  proposal     Proposal     @relation(fields: [proposalId], references: [id], onDelete: Restrict)
+
+  @@unique([proposalId, version])
+  @@index([organizationId, proposalId])
+  @@map("proposal_versions")
+}
+
+model ProposalComment {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  proposalId     String   @map("proposal_id") @db.Uuid
+  authorUserId   String?  @map("author_user_id") @db.Uuid
+  body           String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  proposal     Proposal     @relation(fields: [proposalId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, proposalId, createdAt])
+  @@map("proposal_comments")
+}
+
+model ProposalShareLink {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  proposalId    String    @map("proposal_id") @db.Uuid
+  tokenHash     String    @unique @map("token_hash") @db.VarChar(128)
+  tokenPrefix   String    @map("token_prefix") @db.VarChar(16)
+  label         String?   @db.VarChar(120)
+  expiresAt     DateTime? @map("expires_at") @db.Timestamptz(6)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdBy     String?   @map("created_by") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastViewedAt  DateTime? @map("last_viewed_at") @db.Timestamptz(6)
+  viewCount     Int       @default(0) @map("view_count")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  proposal     Proposal     @relation(fields: [proposalId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, proposalId])
+  @@map("proposal_share_links")
+}
+
+model ProposalView {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  proposalId     String   @map("proposal_id") @db.Uuid
+  shareLinkId    String?  @map("share_link_id") @db.Uuid
+  viewerIp       String?  @map("viewer_ip") @db.VarChar(64)
+  userAgent      String?  @map("user_agent")
+  viewedAt       DateTime @default(now()) @map("viewed_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  proposal     Proposal     @relation(fields: [proposalId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, proposalId, viewedAt(sort: Desc)])
+  @@map("proposal_views")
+}
+
+model ProposalEvent {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  proposalId     String   @map("proposal_id") @db.Uuid
+  type           String   @db.VarChar(60)
+  actorUserId    String?  @map("actor_user_id") @db.Uuid
+  actorName      String?  @map("actor_name") @db.VarChar(160)
+  metadata       Json?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  proposal     Proposal     @relation(fields: [proposalId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, proposalId, createdAt(sort: Desc)])
+  @@map("proposal_events")
+}
+
+// ---------------------------------------------------------------------------
+// Contracts & agreements
+// ---------------------------------------------------------------------------
+
+model ContractTemplate {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String   @db.VarChar(160)
+  description    String?
+  body           String
+  isActive       Boolean  @default(true) @map("is_active")
+  createdBy      String?  @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  contracts    Contract[]
+
+  @@index([organizationId, isActive])
+  @@map("contract_templates")
+}
+
+model ContractClause {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  title          String   @db.VarChar(160)
+  category       String?  @db.VarChar(80)
+  body           String
+  isActive       Boolean  @default(true) @map("is_active")
+  createdBy      String?  @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, isActive])
+  @@map("contract_clauses")
+}
+
+model Contract {
+  id                  String         @id @default(uuid(7)) @db.Uuid
+  organizationId      String         @map("organization_id") @db.Uuid
+  number              String         @db.VarChar(40)
+  title               String         @db.VarChar(240)
+  clientId            String         @map("client_id") @db.Uuid
+  proposalId          String?        @map("proposal_id") @db.Uuid
+  dealId              String?        @map("deal_id") @db.Uuid
+  templateId          String?        @map("template_id") @db.Uuid
+  signatoryContactId  String?        @map("signatory_contact_id") @db.Uuid
+  status              ContractStatus @default(draft)
+  value               Decimal        @default(0) @db.Decimal(18, 2)
+  currency            String         @default("INR") @db.Char(3)
+  startDate           DateTime?      @map("start_date") @db.Timestamptz(6)
+  endDate             DateTime?      @map("end_date") @db.Timestamptz(6)
+  renewalDate         DateTime?      @map("renewal_date") @db.Timestamptz(6)
+  autoRenew           Boolean        @default(false) @map("auto_renew")
+  signatoryName       String?        @map("signatory_name") @db.VarChar(160)
+  signatoryEmail      String?        @map("signatory_email") @db.VarChar(320)
+  signatoryDesignation String?       @map("signatory_designation") @db.VarChar(120)
+  clauses             Json           @default("[]")
+  body                String?
+  terms               String?
+  currentVersion      Int            @default(0) @map("current_version")
+  approvalRequestedBy String?        @map("approval_requested_by") @db.Uuid
+  approvalRequestedAt DateTime?      @map("approval_requested_at") @db.Timestamptz(6)
+  approvedBy          String?        @map("approved_by") @db.Uuid
+  approvedAt          DateTime?      @map("approved_at") @db.Timestamptz(6)
+  approvalNote        String?        @map("approval_note")
+  sentAt              DateTime?      @map("sent_at") @db.Timestamptz(6)
+  signedAt            DateTime?      @map("signed_at") @db.Timestamptz(6)
+  activatedAt         DateTime?      @map("activated_at") @db.Timestamptz(6)
+  expiredAt           DateTime?      @map("expired_at") @db.Timestamptz(6)
+  terminatedAt        DateTime?      @map("terminated_at") @db.Timestamptz(6)
+  terminationReason   String?        @map("termination_reason") @db.VarChar(300)
+  signatureMode       String         @default("manual") @map("signature_mode") @db.VarChar(30)
+  externalSignatureRef String?       @map("external_signature_ref") @db.VarChar(200)
+  createdBy           String?        @map("created_by") @db.Uuid
+  createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt           DateTime?      @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  client       Client             @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  proposal     Proposal?          @relation(fields: [proposalId], references: [id], onDelete: SetNull)
+  deal         Deal?              @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  template     ContractTemplate?  @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  signatory    ClientContact?     @relation(fields: [signatoryContactId], references: [id], onDelete: SetNull)
+  versions     ContractVersion[]
+  documents    ClientDocument[]
+  activities   ClientActivity[]
+
+  @@unique([organizationId, number])
+  @@index([organizationId, status])
+  @@index([organizationId, clientId])
+  @@index([organizationId, renewalDate])
+  @@index([organizationId, endDate])
+  @@map("contracts")
+}
+
+model ContractVersion {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  contractId     String   @map("contract_id") @db.Uuid
+  version        Int
+  snapshot       Json
+  changeSummary  String?  @map("change_summary") @db.VarChar(400)
+  documentId     String?  @map("document_id") @db.Uuid
+  createdBy      String?  @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  contract     Contract     @relation(fields: [contractId], references: [id], onDelete: Restrict)
+
+  @@unique([contractId, version])
+  @@index([organizationId, contractId])
+  @@map("contract_versions")
+}
+
+// ---------------------------------------------------------------------------
+// Client onboarding
+// ---------------------------------------------------------------------------
+
+model OnboardingTemplate {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String   @db.VarChar(160)
+  description    String?
+  serviceId      String?  @map("service_id") @db.Uuid
+  isActive       Boolean  @default(true) @map("is_active")
+  createdBy      String?  @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  items        OnboardingTemplateItem[]
+  onboardings  ClientOnboarding[]
+
+  @@index([organizationId, isActive])
+  @@map("onboarding_templates")
+}
+
+model OnboardingTemplateItem {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  organizationId String  @map("organization_id") @db.Uuid
+  templateId    String   @map("template_id") @db.Uuid
+  title         String   @db.VarChar(240)
+  description   String?
+  category      String?  @db.VarChar(80)
+  ownerRole     String   @default("account_manager") @map("owner_role") @db.VarChar(30)
+  dueOffsetDays Int      @default(0) @map("due_offset_days")
+  isRequired    Boolean  @default(true) @map("is_required")
+  portalVisible Boolean  @default(false) @map("portal_visible")
+  sortOrder     Int      @default(0) @map("sort_order")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  template     OnboardingTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, templateId, sortOrder])
+  @@map("onboarding_template_items")
+}
+
+model ClientOnboarding {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  clientId       String           @map("client_id") @db.Uuid
+  dealId         String?          @map("deal_id") @db.Uuid
+  templateId     String?          @map("template_id") @db.Uuid
+  status         OnboardingStatus @default(pending)
+  startedAt      DateTime?        @map("started_at") @db.Timestamptz(6)
+  completedAt    DateTime?        @map("completed_at") @db.Timestamptz(6)
+  createdBy      String?          @map("created_by") @db.Uuid
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  client       Client           @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  deal         Deal?            @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  template     OnboardingTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  items        OnboardingItem[]
+  handoffs     DeliveryHandoff[]
+
+  @@index([organizationId, status])
+  @@index([organizationId, clientId])
+  @@map("client_onboardings")
+}
+
+model OnboardingItem {
+  id             String               @id @default(uuid(7)) @db.Uuid
+  organizationId String               @map("organization_id") @db.Uuid
+  onboardingId   String               @map("onboarding_id") @db.Uuid
+  title          String               @db.VarChar(240)
+  description    String?
+  category       String?              @db.VarChar(80)
+  ownerUserId    String?              @map("owner_user_id") @db.Uuid
+  ownerRole      String?              @map("owner_role") @db.VarChar(30)
+  dueDate        DateTime?            @map("due_date") @db.Timestamptz(6)
+  status         OnboardingItemStatus @default(pending)
+  completedAt    DateTime?            @map("completed_at") @db.Timestamptz(6)
+  completedBy    String?              @map("completed_by") @db.Uuid
+  notes          String?
+  isRequired     Boolean              @default(true) @map("is_required")
+  portalVisible  Boolean              @default(false) @map("portal_visible")
+  sortOrder      Int                  @default(0) @map("sort_order")
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  onboarding   ClientOnboarding @relation(fields: [onboardingId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, onboardingId, sortOrder])
+  @@index([organizationId, status, dueDate])
+  @@map("onboarding_items")
+}
+
+// ---------------------------------------------------------------------------
+// Sales-to-delivery handoff
+// ---------------------------------------------------------------------------
+
+model DeliveryHandoff {
+  id                      String        @id @default(uuid(7)) @db.Uuid
+  organizationId          String        @map("organization_id") @db.Uuid
+  clientId                String        @map("client_id") @db.Uuid
+  dealId                  String        @unique @map("deal_id") @db.Uuid
+  onboardingId            String?       @map("onboarding_id") @db.Uuid
+  status                  HandoffStatus @default(draft)
+  title                   String        @db.VarChar(240)
+  summary                 String?
+  agreedServices          Json          @default("[]") @map("agreed_services")
+  deliverables            Json          @default("[]")
+  scope                   String?
+  assumptions             String?
+  requirements            String?
+  resources               String?
+  clientExpectations      String?       @map("client_expectations")
+  successCriteria         String?       @map("success_criteria")
+  timeline                Json          @default("{}")
+  pricing                 Json          @default("{}")
+  assignedAccountManagerId String?      @map("assigned_account_manager_id") @db.Uuid
+  proposedTeam            Json          @default("[]") @map("proposed_team")
+  projectRef              String?       @map("project_ref") @db.VarChar(120)
+  submittedBy             String?       @map("submitted_by") @db.Uuid
+  submittedAt             DateTime?     @map("submitted_at") @db.Timestamptz(6)
+  approvedBy              String?       @map("approved_by") @db.Uuid
+  approvedAt              DateTime?     @map("approved_at") @db.Timestamptz(6)
+  approvalNote            String?       @map("approval_note")
+  completedAt             DateTime?     @map("completed_at") @db.Timestamptz(6)
+  createdBy               String?       @map("created_by") @db.Uuid
+  createdAt               DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  client       Client           @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  deal         Deal             @relation(fields: [dealId], references: [id], onDelete: Restrict)
+  onboarding   ClientOnboarding? @relation(fields: [onboardingId], references: [id], onDelete: SetNull)
+  items        HandoffItem[]
+
+  @@index([organizationId, status])
+  @@index([organizationId, clientId])
+  @@map("delivery_handoffs")
+}
+
+model HandoffItem {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  handoffId      String    @map("handoff_id") @db.Uuid
+  title          String    @db.VarChar(240)
+  description    String?
+  ownerUserId    String?   @map("owner_user_id") @db.Uuid
+  isCompleted    Boolean   @default(false) @map("is_completed")
+  completedAt    DateTime? @map("completed_at") @db.Timestamptz(6)
+  sortOrder      Int       @default(0) @map("sort_order")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  handoff      DeliveryHandoff  @relation(fields: [handoffId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, handoffId, sortOrder])
+  @@map("handoff_items")
+}

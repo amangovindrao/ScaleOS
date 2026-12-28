@@ -1,0 +1,939 @@
+// HR, recruitment, employees, interns, attendance, leave, performance and certificates (Prompt 4).
+// Every table is tenant-scoped and protected by forced RLS (see migration hardening).
+
+enum EmploymentType {
+  full_time
+  part_time
+  contract
+  intern
+  probation
+  consultant
+}
+
+enum EmploymentStatus {
+  onboarding
+  active
+  on_hold
+  notice_period
+  offboarded
+  archived
+}
+
+enum WorkMode {
+  office
+  remote
+  hybrid
+}
+
+enum InternStatus {
+  applied
+  selected
+  offer_sent
+  accepted
+  onboarding
+  active
+  on_hold
+  completed
+  terminated
+  withdrawn
+}
+
+enum RecruitmentStage {
+  application_received
+  screening
+  shortlisted
+  interview_scheduled
+  interviewed
+  selected
+  rejected
+  offer_sent
+  offer_accepted
+  offer_declined
+  joined
+  withdrawn
+}
+
+enum InterviewStatus {
+  scheduled
+  completed
+  cancelled
+  no_show
+}
+
+enum OfferStatus {
+  draft
+  sent
+  accepted
+  declined
+  expired
+  withdrawn
+}
+
+enum AttendanceStatus {
+  present
+  late
+  early_departure
+  half_day
+  absent
+  on_leave
+  holiday
+  weekly_off
+  missing
+}
+
+enum AttendanceSource {
+  self_check_in
+  hr_manual
+  biometric
+  integration
+}
+
+enum LeaveCategory {
+  casual
+  sick
+  earned
+  unpaid
+  comp_off
+  custom
+}
+
+enum LeaveRequestStatus {
+  draft
+  pending_manager
+  pending_hr
+  approved
+  rejected
+  cancelled
+  withdrawal_requested
+}
+
+enum PerformanceCycleStatus {
+  draft
+  active
+  completed
+}
+
+enum ReviewType {
+  self
+  manager
+  mentor
+  peer
+}
+
+enum ReviewStatus {
+  pending
+  in_progress
+  submitted
+  completed
+}
+
+enum TrainingStatus {
+  not_started
+  in_progress
+  completed
+}
+
+enum CertificateType {
+  offer_letter
+  joining_letter
+  internship_agreement
+  experience_letter
+  completion_certificate
+  custom
+}
+
+enum CertificateStatus {
+  issued
+  revoked
+}
+
+enum AnnouncementAudience {
+  organization
+  department
+  team
+  interns
+  employees
+  user
+}
+
+enum ChecklistStatus {
+  pending
+  in_progress
+  completed
+  cancelled
+}
+
+enum HrDocumentStatus {
+  active
+  expired
+  superseded
+  deleted
+}
+
+model HrSetting {
+  id                     String   @id @map("organization_id") @db.Uuid
+  employeeCodePrefix     String   @default("EMP") @map("employee_code_prefix") @db.VarChar(20)
+  internCodePrefix       String   @default("INT") @map("intern_code_prefix") @db.VarChar(20)
+  certificatePrefix      String   @default("CERT") @map("certificate_prefix") @db.VarChar(20)
+  showBirthdays          Boolean  @default(false) @map("show_birthdays")
+  showAnniversaries      Boolean  @default(false) @map("show_anniversaries")
+  hideCompensationWithoutPermission Boolean @default(true) @map("hide_compensation_without_permission")
+  requireFinalEvaluationForCertificate Boolean @default(true) @map("require_final_evaluation_for_certificate")
+  requireTrainingCompletionForCertificate Boolean @default(true) @map("require_training_completion_for_certificate")
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("hr_settings")
+}
+
+model Employee {
+  id               String           @id @default(uuid(7)) @db.Uuid
+  organizationId   String           @map("organization_id") @db.Uuid
+  userId           String?          @unique @map("user_id") @db.Uuid
+  employeeCode     String           @map("employee_code") @db.VarChar(40)
+  firstName        String           @map("first_name") @db.VarChar(120)
+  lastName         String           @map("last_name") @db.VarChar(120)
+  email            String?          @db.VarChar(320)
+  phone            String?          @db.VarChar(40)
+  designation      String?          @db.VarChar(140)
+  departmentId     String?          @map("department_id") @db.Uuid
+  teamId           String?          @map("team_id") @db.Uuid
+  managerId        String?          @map("manager_id") @db.Uuid
+  mentorId         String?          @map("mentor_id") @db.Uuid
+  employmentType   EmploymentType   @default(full_time) @map("employment_type")
+  status           EmploymentStatus @default(onboarding)
+  joinDate         DateTime         @map("join_date") @db.Date
+  probationEndDate DateTime?        @map("probation_end_date") @db.Date
+  confirmationDate DateTime?        @map("confirmation_date") @db.Date
+  endDate          DateTime?        @map("end_date") @db.Date
+  workLocation     String?          @map("work_location") @db.VarChar(160)
+  workMode         WorkMode         @default(office) @map("work_mode")
+  dateOfBirth      DateTime?        @map("date_of_birth") @db.Date
+  skills           String[]         @default([])
+  qualifications   Json             @default("[]")
+  experience       Json             @default("[]")
+  compensation     Json?            @map("compensation")
+  responsibilities String?
+  profilePhotoUrl  String?          @map("profile_photo_url") @db.VarChar(500)
+  noticeDate       DateTime?        @map("notice_date") @db.Date
+  departureReason  String?          @map("departure_reason")
+  createdBy        String?          @map("created_by") @db.Uuid
+  archivedAt       DateTime?        @map("archived_at") @db.Timestamptz(6)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  attendanceRecords  AttendanceRecord[]
+  leaveRequests      LeaveRequest[]
+  leaveBalances      LeaveBalance[]
+  performanceReviews PerformanceReview[]
+
+  @@unique([organizationId, employeeCode])
+  @@index([organizationId, status, archivedAt])
+  @@index([organizationId, departmentId])
+  @@index([organizationId, managerId])
+  @@index([organizationId, email])
+  @@map("employees")
+}
+
+model EmploymentHistory {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  employeeId     String   @map("employee_id") @db.Uuid
+  changeType     String   @map("change_type") @db.VarChar(60)
+  effectiveDate  DateTime @map("effective_date") @db.Date
+  previousValue  Json?    @map("previous_value")
+  newValue       Json?    @map("new_value")
+  notes          String?
+  actorUserId    String?  @map("actor_user_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([organizationId, employeeId, effectiveDate(sort: Desc)])
+  @@map("employment_history")
+}
+
+model InternshipProgram {
+  id                   String   @id @default(uuid(7)) @db.Uuid
+  organizationId       String   @map("organization_id") @db.Uuid
+  name                 String   @db.VarChar(180)
+  batchCode            String   @map("batch_code") @db.VarChar(60)
+  departmentId         String?  @map("department_id") @db.Uuid
+  description          String?
+  roles                Json     @default("[]")
+  openings             Int      @default(0)
+  startDate            DateTime @map("start_date") @db.Date
+  endDate              DateTime @map("end_date") @db.Date
+  durationWeeks        Int?     @map("duration_weeks")
+  trainingSchedule     Json     @default("[]") @map("training_schedule")
+  evaluationCriteria   Json     @default("[]") @map("evaluation_criteria")
+  completionRequirements Json   @default("{}") @map("completion_requirements")
+  certificateEligibility Json   @default("{}") @map("certificate_eligibility")
+  status               String   @default("draft") @db.VarChar(30)
+  createdBy            String?  @map("created_by") @db.Uuid
+  archivedAt           DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  interns Intern[]
+  modules TrainingModule[]
+
+  @@unique([organizationId, batchCode])
+  @@index([organizationId, status])
+  @@map("internship_programs")
+}
+
+model Intern {
+  id                 String       @id @default(uuid(7)) @db.Uuid
+  organizationId     String       @map("organization_id") @db.Uuid
+  userId             String?      @unique @map("user_id") @db.Uuid
+  internCode         String       @map("intern_code") @db.VarChar(40)
+  programId          String?      @map("program_id") @db.Uuid
+  firstName          String       @map("first_name") @db.VarChar(120)
+  lastName           String       @map("last_name") @db.VarChar(120)
+  email              String?      @db.VarChar(320)
+  phone              String?      @db.VarChar(40)
+  college            String?      @db.VarChar(200)
+  course             String?      @db.VarChar(160)
+  specialization     String?      @db.VarChar(160)
+  internshipRole     String?      @map("internship_role") @db.VarChar(140)
+  departmentId       String?      @map("department_id") @db.Uuid
+  teamId             String?      @map("team_id") @db.Uuid
+  mentorId           String?      @map("mentor_id") @db.Uuid
+  managerId          String?      @map("manager_id") @db.Uuid
+  startDate          DateTime?    @map("start_date") @db.Date
+  endDate            DateTime?    @map("end_date") @db.Date
+  status             InternStatus @default(applied)
+  profilePhotoUrl    String?      @map("profile_photo_url") @db.VarChar(500)
+  completionDate     DateTime?    @map("completion_date") @db.Date
+  terminationReason  String?      @map("termination_reason")
+  createdBy          String?      @map("created_by") @db.Uuid
+  archivedAt         DateTime?    @map("archived_at") @db.Timestamptz(6)
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  program            InternshipProgram?      @relation(fields: [programId], references: [id], onDelete: SetNull)
+  attendanceRecords  AttendanceRecord[]
+  leaveRequests      LeaveRequest[]
+  leaveBalances      LeaveBalance[]
+  performanceReviews PerformanceReview[]
+  trainingProgress   TrainingProgress[]
+
+  @@unique([organizationId, internCode])
+  @@index([organizationId, status, archivedAt])
+  @@index([organizationId, programId])
+  @@index([organizationId, mentorId])
+  @@index([organizationId, departmentId])
+  @@map("interns")
+}
+
+model JobOpening {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  organizationId   String   @map("organization_id") @db.Uuid
+  title            String   @db.VarChar(180)
+  description      String?
+  departmentId     String?  @map("department_id") @db.Uuid
+  hiringManagerId  String?  @map("hiring_manager_id") @db.Uuid
+  employmentType   EmploymentType @default(full_time) @map("employment_type")
+  workMode         WorkMode @default(office) @map("work_mode")
+  location         String?  @db.VarChar(160)
+  requiredSkills   String[] @default([]) @map("required_skills")
+  openingsCount    Int      @default(1) @map("openings_count")
+  salaryRange      Json?    @map("salary_range")
+  status           String   @default("open") @db.VarChar(20)
+  applicationDeadline DateTime? @map("application_deadline") @db.Date
+  formConfig       Json     @default("{}") @map("form_config")
+  createdBy        String?  @map("created_by") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  candidates Candidate[]
+
+  @@index([organizationId, status])
+  @@map("job_openings")
+}
+
+model CareerPortalKey {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  name           String    @db.VarChar(120)
+  keyPrefix      String    @map("key_prefix") @db.VarChar(12)
+  keyHash        String    @unique @map("key_hash") @db.VarChar(128)
+  isActive       Boolean   @default(true) @map("is_active")
+  lastUsedAt     DateTime? @map("last_used_at") @db.Timestamptz(6)
+  createdBy      String?   @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  @@index([organizationId, isActive])
+  @@map("career_portal_keys")
+}
+
+model Candidate {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  organizationId   String          @map("organization_id") @db.Uuid
+  jobOpeningId     String          @map("job_opening_id") @db.Uuid
+  firstName        String          @map("first_name") @db.VarChar(120)
+  lastName         String          @map("last_name") @db.VarChar(120)
+  email            String          @db.VarChar(320)
+  phone            String?         @db.VarChar(40)
+  location         String?         @db.VarChar(160)
+  resumeFileId     String?         @map("resume_file_id") @db.Uuid
+  source           String          @default("direct") @db.VarChar(60)
+  currentCompany   String?         @map("current_company") @db.VarChar(180)
+  experienceYears  Decimal?        @map("experience_years") @db.Decimal(4, 1)
+  skills           String[]        @default([])
+  notes            String?
+  stage            RecruitmentStage @default(application_received)
+  rating           Int?
+  rejectionReason  String?         @map("rejection_reason")
+  hiredEmployeeId  String?         @map("hired_employee_id") @db.Uuid
+  consentGivenAt   DateTime?       @map("consent_given_at") @db.Timestamptz(6)
+  createdBy        String?         @map("created_by") @db.Uuid
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  jobOpening   JobOpening             @relation(fields: [jobOpeningId], references: [id], onDelete: Cascade)
+  stageHistory CandidateStageHistory[]
+  interviews   Interview[]
+  offers       Offer[]
+
+  @@index([organizationId, jobOpeningId, stage])
+  @@index([organizationId, email])
+  @@map("candidates")
+}
+
+model CandidateStageHistory {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  candidateId    String           @map("candidate_id") @db.Uuid
+  fromStage      RecruitmentStage? @map("from_stage")
+  toStage        RecruitmentStage @map("to_stage")
+  notes          String?
+  actorUserId    String?          @map("actor_user_id") @db.Uuid
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  candidate Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, candidateId, createdAt])
+  @@map("candidate_stage_history")
+}
+
+model InterviewTemplate {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String   @db.VarChar(160)
+  roleCategory   String?  @map("role_category") @db.VarChar(120)
+  criteria       Json     @default("[]")
+  questions      Json     @default("[]")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdBy      String?  @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([organizationId, isActive])
+  @@map("interview_templates")
+}
+
+model Interview {
+  id             String          @id @default(uuid(7)) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  candidateId    String          @map("candidate_id") @db.Uuid
+  templateId     String?         @map("template_id") @db.Uuid
+  interviewerId  String          @map("interviewer_id") @db.Uuid
+  scheduledAt    DateTime        @map("scheduled_at") @db.Timestamptz(6)
+  durationMinutes Int            @default(30) @map("duration_minutes")
+  mode           String          @default("video") @db.VarChar(20)
+  meetingLink    String?         @map("meeting_link") @db.VarChar(500)
+  status         InterviewStatus @default(scheduled)
+  feedback       Json?
+  score          Decimal?        @db.Decimal(5, 2)
+  recommendation String?         @db.VarChar(30)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  candidate Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, candidateId])
+  @@index([organizationId, interviewerId, scheduledAt])
+  @@map("interviews")
+}
+
+model Offer {
+  id             String      @id @default(uuid(7)) @db.Uuid
+  organizationId String      @map("organization_id") @db.Uuid
+  candidateId    String      @map("candidate_id") @db.Uuid
+  position       String      @db.VarChar(160)
+  employmentType EmploymentType @default(full_time) @map("employment_type")
+  compensation   Json        @default("{}")
+  startDate      DateTime?   @map("start_date") @db.Date
+  status         OfferStatus @default(draft)
+  documentFileId String?     @map("document_file_id") @db.Uuid
+  sentAt         DateTime?   @map("sent_at") @db.Timestamptz(6)
+  respondedAt    DateTime?   @map("responded_at") @db.Timestamptz(6)
+  notes          String?
+  createdBy      String?     @map("created_by") @db.Uuid
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  candidate Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, candidateId])
+  @@map("offers")
+}
+
+model AttendanceSetting {
+  id                  String   @id @default(uuid(7)) @db.Uuid
+  organizationId      String   @unique @map("organization_id") @db.Uuid
+  workDays            Int[]    @default([1, 2, 3, 4, 5]) @map("work_days")
+  shiftStart          String   @default("09:00") @map("shift_start") @db.VarChar(5)
+  shiftEnd            String   @default("18:00") @map("shift_end") @db.VarChar(5)
+  graceMinutes        Int      @default(10) @map("grace_minutes")
+  halfDayMinutes      Int      @default(240) @map("half_day_minutes")
+  fullDayMinutes      Int      @default(480) @map("full_day_minutes")
+  allowSelfCheckIn    Boolean  @default(true) @map("allow_self_check_in")
+  allowRemote         Boolean  @default(true) @map("allow_remote")
+  leaveApprovalLevels Int      @default(2) @map("leave_approval_levels")
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("attendance_settings")
+}
+
+model Shift {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String   @db.VarChar(120)
+  startTime      String   @map("start_time") @db.VarChar(5)
+  endTime        String   @map("end_time") @db.VarChar(5)
+  departmentId   String?  @map("department_id") @db.Uuid
+  graceMinutes   Int      @default(10) @map("grace_minutes")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([organizationId, isActive])
+  @@map("shifts")
+}
+
+model Holiday {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String   @db.VarChar(160)
+  date           DateTime @db.Date
+  isOptional     Boolean  @default(false) @map("is_optional")
+  createdBy      String?  @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, date])
+  @@map("holidays")
+}
+
+model AttendanceRecord {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  employeeId     String?          @map("employee_id") @db.Uuid
+  internId       String?          @map("intern_id") @db.Uuid
+  workDate       DateTime         @map("work_date") @db.Date
+  checkInAt      DateTime?        @map("check_in_at") @db.Timestamptz(6)
+  checkOutAt     DateTime?        @map("check_out_at") @db.Timestamptz(6)
+  breakMinutes   Int              @default(0) @map("break_minutes")
+  workedMinutes  Int              @default(0) @map("worked_minutes")
+  status         AttendanceStatus @default(missing)
+  source         AttendanceSource @default(self_check_in)
+  isLate         Boolean          @default(false) @map("is_late")
+  notes          String?
+  recordedBy     String?          @map("recorded_by") @db.Uuid
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, employeeId, workDate])
+  @@unique([organizationId, internId, workDate])
+  @@index([organizationId, workDate, status])
+  employee Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  intern   Intern?   @relation(fields: [internId], references: [id], onDelete: SetNull)
+
+  @@map("attendance_records")
+}
+
+model AttendanceCorrection {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  organizationId   String   @map("organization_id") @db.Uuid
+  attendanceRecordId String @map("attendance_record_id") @db.Uuid
+  requestedBy      String   @map("requested_by") @db.Uuid
+  requestedCheckIn DateTime? @map("requested_check_in") @db.Timestamptz(6)
+  requestedCheckOut DateTime? @map("requested_check_out") @db.Timestamptz(6)
+  reason           String
+  status           String   @default("pending") @db.VarChar(20)
+  reviewedBy       String?  @map("reviewed_by") @db.Uuid
+  reviewedAt       DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  reviewNotes      String?  @map("review_notes")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([organizationId, status])
+  @@map("attendance_corrections")
+}
+
+model LeaveType {
+  id               String        @id @default(uuid(7)) @db.Uuid
+  organizationId   String        @map("organization_id") @db.Uuid
+  name             String        @db.VarChar(120)
+  category         LeaveCategory @default(casual)
+  annualAllowance  Decimal       @default(0) @map("annual_allowance") @db.Decimal(5, 1)
+  isPaid           Boolean       @default(true) @map("is_paid")
+  requiresDocument Boolean       @default(false) @map("requires_document")
+  maxCarryForward  Decimal       @default(0) @map("max_carry_forward") @db.Decimal(5, 1)
+  allowHalfDay     Boolean       @default(true) @map("allow_half_day")
+  isActive         Boolean       @default(true) @map("is_active")
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, name])
+  leaveRequests LeaveRequest[]
+  leaveBalances LeaveBalance[]
+
+  @@map("leave_types")
+}
+
+model LeaveBalance {
+  id             String  @id @default(uuid(7)) @db.Uuid
+  organizationId String  @map("organization_id") @db.Uuid
+  employeeId     String? @map("employee_id") @db.Uuid
+  internId       String? @map("intern_id") @db.Uuid
+  leaveTypeId    String  @map("leave_type_id") @db.Uuid
+  year           Int
+  entitledDays   Decimal @default(0) @map("entitled_days") @db.Decimal(5, 1)
+  usedDays       Decimal @default(0) @map("used_days") @db.Decimal(5, 1)
+  pendingDays    Decimal @default(0) @map("pending_days") @db.Decimal(5, 1)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, employeeId, leaveTypeId, year])
+  @@unique([organizationId, internId, leaveTypeId, year])
+  @@index([organizationId, year])
+  employee  Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  intern    Intern?   @relation(fields: [internId], references: [id], onDelete: SetNull)
+  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+
+  @@map("leave_balances")
+}
+
+model LeaveRequest {
+  id               String             @id @default(uuid(7)) @db.Uuid
+  organizationId   String             @map("organization_id") @db.Uuid
+  employeeId       String?            @map("employee_id") @db.Uuid
+  internId         String?            @map("intern_id") @db.Uuid
+  leaveTypeId      String             @map("leave_type_id") @db.Uuid
+  startDate        DateTime           @map("start_date") @db.Date
+  endDate          DateTime           @map("end_date") @db.Date
+  halfDayStart     Boolean            @default(false) @map("half_day_start")
+  halfDayEnd       Boolean            @default(false) @map("half_day_end")
+  totalDays        Decimal            @map("total_days") @db.Decimal(5, 1)
+  reason           String
+  status           LeaveRequestStatus @default(pending_manager)
+  documentFileId   String?            @map("document_file_id") @db.Uuid
+  managerApprovedBy String?           @map("manager_approved_by") @db.Uuid
+  managerApprovedAt DateTime?          @map("manager_approved_at") @db.Timestamptz(6)
+  hrApprovedBy     String?            @map("hr_approved_by") @db.Uuid
+  hrApprovedAt     DateTime?          @map("hr_approved_at") @db.Timestamptz(6)
+  rejectedBy       String?            @map("rejected_by") @db.Uuid
+  rejectedAt       DateTime?          @map("rejected_at") @db.Timestamptz(6)
+  rejectionReason  String?            @map("rejection_reason")
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([organizationId, status, startDate])
+  @@index([organizationId, employeeId])
+  @@index([organizationId, internId])
+  employee  Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  intern    Intern?   @relation(fields: [internId], references: [id], onDelete: SetNull)
+  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+
+  @@map("leave_requests")
+}
+
+model EmploymentDocument {
+  id               String           @id @default(uuid(7)) @db.Uuid
+  organizationId   String           @map("organization_id") @db.Uuid
+  employeeId       String?          @map("employee_id") @db.Uuid
+  internId         String?          @map("intern_id") @db.Uuid
+  documentType     String           @map("document_type") @db.VarChar(80)
+  title            String           @db.VarChar(200)
+  fileId           String?          @map("file_id") @db.Uuid
+  status           HrDocumentStatus @default(active)
+  visibleToSubject Boolean          @default(false) @map("visible_to_subject")
+  expiresAt        DateTime?        @map("expires_at") @db.Date
+  notes            String?
+  uploadedBy       String?          @map("uploaded_by") @db.Uuid
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([organizationId, employeeId])
+  @@index([organizationId, internId])
+  @@index([organizationId, expiresAt])
+  @@map("employment_documents")
+}
+
+model DocumentAccessLog {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  documentId     String   @map("document_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  action         String   @db.VarChar(20)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([organizationId, documentId, createdAt])
+  @@map("document_access_logs")
+}
+
+model PerformanceCycle {
+  id             String                 @id @default(uuid(7)) @db.Uuid
+  organizationId String                 @map("organization_id") @db.Uuid
+  name           String                 @db.VarChar(160)
+  periodType     String                 @default("quarterly") @map("period_type") @db.VarChar(30)
+  startDate      DateTime               @map("start_date") @db.Date
+  endDate        DateTime               @map("end_date") @db.Date
+  status         PerformanceCycleStatus @default(draft)
+  departmentId   String?                @map("department_id") @db.Uuid
+  createdBy      String?                @map("created_by") @db.Uuid
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([organizationId, status])
+  reviews  PerformanceReview[]
+  criteria EvaluationCriterion[]
+
+  @@map("performance_cycles")
+}
+
+model EvaluationCriterion {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  cycleId        String?  @map("cycle_id") @db.Uuid
+  name           String   @db.VarChar(160)
+  description    String?
+  weight         Decimal  @default(1) @db.Decimal(5, 2)
+  maxScore       Int      @default(5) @map("max_score")
+  appliesTo      String   @default("employee") @map("applies_to") @db.VarChar(20)
+  sortOrder      Int      @default(0) @map("sort_order")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([organizationId, cycleId])
+  cycle PerformanceCycle? @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+
+  @@map("evaluation_criteria")
+}
+
+model PerformanceReview {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  cycleId        String       @map("cycle_id") @db.Uuid
+  employeeId     String?      @map("employee_id") @db.Uuid
+  internId       String?      @map("intern_id") @db.Uuid
+  reviewerUserId String?      @map("reviewer_user_id") @db.Uuid
+  reviewType     ReviewType   @map("review_type")
+  status         ReviewStatus @default(pending)
+  scores         Json         @default("{}")
+  overallScore   Decimal?     @map("overall_score") @db.Decimal(5, 2)
+  strengths      String?
+  improvements   String?
+  goals          Json         @default("[]")
+  submittedAt    DateTime?    @map("submitted_at") @db.Timestamptz(6)
+  acknowledgedAt DateTime?    @map("acknowledged_at") @db.Timestamptz(6)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, cycleId, employeeId, internId, reviewType])
+  @@index([organizationId, cycleId, status])
+  cycle    PerformanceCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  employee Employee?        @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  intern   Intern?          @relation(fields: [internId], references: [id], onDelete: SetNull)
+
+  @@map("performance_reviews")
+}
+
+model TrainingModule {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  programId      String?  @map("program_id") @db.Uuid
+  title          String   @db.VarChar(200)
+  description    String?
+  resourceUrl    String?  @map("resource_url") @db.VarChar(500)
+  sortOrder      Int      @default(0) @map("sort_order")
+  isRequired     Boolean  @default(true) @map("is_required")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([organizationId, programId, sortOrder])
+  program  InternshipProgram? @relation(fields: [programId], references: [id], onDelete: SetNull)
+  progress TrainingProgress[]
+
+  @@map("training_modules")
+}
+
+model TrainingProgress {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  internId       String         @map("intern_id") @db.Uuid
+  moduleId       String         @map("module_id") @db.Uuid
+  status         TrainingStatus @default(not_started)
+  startedAt      DateTime?      @map("started_at") @db.Timestamptz(6)
+  completedAt    DateTime?      @map("completed_at") @db.Timestamptz(6)
+  feedback       String?
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, internId, moduleId])
+  intern Intern         @relation(fields: [internId], references: [id], onDelete: Cascade)
+  module TrainingModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@map("training_progress")
+}
+
+model InternWeeklyReport {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  internId       String   @map("intern_id") @db.Uuid
+  weekStart      DateTime @map("week_start") @db.Date
+  weekEnd        DateTime @map("week_end") @db.Date
+  summary        String
+  blockers       String?
+  hoursWorked    Decimal? @map("hours_worked") @db.Decimal(5, 1)
+  status         String   @default("submitted") @db.VarChar(20)
+  reviewedBy     String?  @map("reviewed_by") @db.Uuid
+  reviewedAt     DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  mentorFeedback String?  @map("mentor_feedback")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, internId, weekStart])
+  @@index([organizationId, status])
+  @@map("intern_weekly_reports")
+}
+
+model InternEvaluation {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  internId       String   @map("intern_id") @db.Uuid
+  evaluationType String   @map("evaluation_type") @db.VarChar(20)
+  scores         Json     @default("{}")
+  overallScore   Decimal? @map("overall_score") @db.Decimal(5, 2)
+  strengths      String?
+  improvements   String?
+  comments       String?
+  status         String   @default("submitted") @db.VarChar(20)
+  evaluatorId    String?  @map("evaluator_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([organizationId, internId, evaluationType])
+  @@map("intern_evaluations")
+}
+
+model CertificateTemplate {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String   @db.VarChar(160)
+  type           CertificateType @default(completion_certificate)
+  bodyTemplate   String   @map("body_template")
+  signatoryName  String?  @map("signatory_name") @db.VarChar(160)
+  signatoryTitle String?  @map("signatory_title") @db.VarChar(160)
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([organizationId, isActive])
+  @@map("certificate_templates")
+}
+
+model Certificate {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  organizationId   String          @map("organization_id") @db.Uuid
+  internId         String          @map("intern_id") @db.Uuid
+  templateId       String?         @map("template_id") @db.Uuid
+  certificateType  CertificateType @default(completion_certificate) @map("certificate_type")
+  certificateNumber String         @unique @map("certificate_number") @db.VarChar(60)
+  verificationCode String          @unique @map("verification_code") @db.VarChar(40)
+  status           CertificateStatus @default(issued)
+  snapshot         Json            @default("{}")
+  documentFileId   String?         @map("document_file_id") @db.Uuid
+  issuedBy         String?         @map("issued_by") @db.Uuid
+  issuedAt         DateTime        @default(now()) @map("issued_at") @db.Timestamptz(6)
+  revokedBy        String?         @map("revoked_by") @db.Uuid
+  revokedAt        DateTime?       @map("revoked_at") @db.Timestamptz(6)
+  revocationReason String?         @map("revocation_reason")
+
+  @@index([organizationId, internId])
+  @@map("certificates")
+}
+
+model Announcement {
+  id             String              @id @default(uuid(7)) @db.Uuid
+  organizationId String              @map("organization_id") @db.Uuid
+  title          String              @db.VarChar(200)
+  body           String
+  audienceType   AnnouncementAudience @default(organization) @map("audience_type")
+  audienceId     String?             @map("audience_id") @db.Uuid
+  requiresAck    Boolean             @default(false) @map("requires_ack")
+  isMandatory    Boolean             @default(false) @map("is_mandatory")
+  attachments    Json                @default("[]")
+  publishedAt    DateTime?           @map("published_at") @db.Timestamptz(6)
+  expiresAt      DateTime?           @map("expires_at") @db.Timestamptz(6)
+  createdBy      String?             @map("created_by") @db.Uuid
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([organizationId, publishedAt(sort: Desc)])
+  acknowledgements AnnouncementAcknowledgement[]
+
+  @@map("announcements")
+}
+
+model AnnouncementAcknowledgement {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  announcementId String   @map("announcement_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  acknowledgedAt DateTime @default(now()) @map("acknowledged_at") @db.Timestamptz(6)
+
+  @@unique([announcementId, userId])
+  announcement Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+
+  @@map("announcement_acknowledgements")
+}
+
+model HrChecklist {
+  id             String          @id @default(uuid(7)) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  subjectType    String          @map("subject_type") @db.VarChar(20)
+  employeeId     String?         @map("employee_id") @db.Uuid
+  internId       String?         @map("intern_id") @db.Uuid
+  kind           String          @db.VarChar(20)
+  status         ChecklistStatus @default(pending)
+  dueDate        DateTime?       @map("due_date") @db.Date
+  completedAt    DateTime?       @map("completed_at") @db.Timestamptz(6)
+  createdBy      String?         @map("created_by") @db.Uuid
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  items HrChecklistItem[]
+
+  @@index([organizationId, employeeId])
+  @@index([organizationId, internId])
+  @@map("hr_checklists")
+}
+
+model HrChecklistItem {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  organizationId String  @map("organization_id") @db.Uuid
+  checklistId  String    @map("checklist_id") @db.Uuid
+  title        String    @db.VarChar(240)
+  description  String?
+  category     String    @default("general") @db.VarChar(40)
+  assigneeRole String?   @map("assignee_role") @db.VarChar(60)
+  isRequired   Boolean   @default(true) @map("is_required")
+  status       ChecklistStatus @default(pending)
+  completedBy  String?   @map("completed_by") @db.Uuid
+  completedAt  DateTime? @map("completed_at") @db.Timestamptz(6)
+  sortOrder    Int       @default(0) @map("sort_order")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  checklist HrChecklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, checklistId, sortOrder])
+  @@map("hr_checklist_items")
+}

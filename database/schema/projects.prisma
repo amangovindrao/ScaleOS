@@ -1,0 +1,582 @@
+// Project management, task engine, time tracking and workflow automation (Prompt 3).
+// Every table is tenant-scoped and protected by forced RLS (see migration hardening).
+
+enum ProjectStatus {
+  planning
+  not_started
+  active
+  on_hold
+  at_risk
+  completed
+  cancelled
+  archived
+}
+
+enum ProjectPriority {
+  low
+  medium
+  high
+  urgent
+}
+
+enum TaskStatus {
+  backlog
+  todo
+  in_progress
+  under_review
+  changes_requested
+  blocked
+  completed
+  cancelled
+}
+
+enum TaskPriority {
+  low
+  medium
+  high
+  urgent
+}
+
+enum DependencyType {
+  blocks
+  related
+}
+
+enum MilestoneStatus {
+  planned
+  in_progress
+  completed
+  delayed
+  cancelled
+}
+
+enum DeliverableStatus {
+  draft
+  submitted
+  approved
+  rejected
+  superseded
+}
+
+enum ContentVisibility {
+  internal
+  client_visible
+  management_private
+}
+
+enum ReviewDecision {
+  pending
+  approved
+  changes_requested
+  rejected
+}
+
+enum TimeEntryStatus {
+  draft
+  submitted
+  approved
+  rejected
+}
+
+enum TaskFollowUpStatus {
+  pending
+  completed
+  cancelled
+}
+
+enum FollowUpRecurrence {
+  none
+  daily
+  weekly
+  biweekly
+  monthly
+}
+
+enum TemplateItemKind {
+  task
+  milestone
+  deliverable
+}
+
+enum WorkflowRunStatus {
+  pending
+  success
+  failed
+  skipped
+}
+
+model ProjectStatusConfig {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  key            String   @db.VarChar(60)
+  name           String   @db.VarChar(120)
+  color          String   @default("#64748b") @db.VarChar(20)
+  sortOrder      Int      @default(0) @map("sort_order")
+  isDefault      Boolean  @default(false) @map("is_default")
+  isTerminal     Boolean  @default(false) @map("is_terminal")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, key])
+  @@index([organizationId, sortOrder])
+  @@map("project_status_configs")
+}
+
+model TaskStatusConfig {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  key            String   @db.VarChar(60)
+  name           String   @db.VarChar(120)
+  color          String   @default("#64748b") @db.VarChar(20)
+  category       String   @default("todo") @db.VarChar(20)
+  sortOrder      Int      @default(0) @map("sort_order")
+  isDefault      Boolean  @default(false) @map("is_default")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, key])
+  @@index([organizationId, sortOrder])
+  @@map("task_status_configs")
+}
+
+model ProjectCategory {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String   @db.VarChar(120)
+  description    String?
+  color          String   @default("#6366f1") @db.VarChar(20)
+  sortOrder      Int      @default(0) @map("sort_order")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, name])
+  @@index([organizationId, isActive])
+  @@map("project_categories")
+}
+
+model ProjectTemplate {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String   @db.VarChar(160)
+  description    String?
+  projectType    String   @default("other") @map("project_type") @db.VarChar(60)
+  categoryId     String?  @map("category_id") @db.Uuid
+  defaultPriority ProjectPriority @default(medium) @map("default_priority")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdBy      String?  @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  items ProjectTemplateItem[]
+
+  @@unique([organizationId, name])
+  @@map("project_templates")
+}
+
+model ProjectTemplateItem {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  organizationId  String           @map("organization_id") @db.Uuid
+  templateId      String           @map("template_id") @db.Uuid
+  parentId        String?          @map("parent_id") @db.Uuid
+  kind            TemplateItemKind @default(task)
+  title           String           @db.VarChar(200)
+  description     String?
+  offsetDays      Int              @default(0) @map("offset_days")
+  durationDays    Int              @default(1) @map("duration_days")
+  estimateMinutes Int?             @map("estimate_minutes")
+  priority        TaskPriority?
+  roleKey         String?          @map("role_key") @db.VarChar(60)
+  sortOrder       Int              @default(0) @map("sort_order")
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  template ProjectTemplate        @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  parent   ProjectTemplateItem?   @relation("TemplateItemTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children ProjectTemplateItem[]  @relation("TemplateItemTree")
+
+  @@index([organizationId, templateId, sortOrder])
+  @@map("project_template_items")
+}
+
+model Project {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  organizationId  String          @map("organization_id") @db.Uuid
+  code            String          @db.VarChar(40)
+  name            String          @db.VarChar(200)
+  description     String?
+  coverUrl        String?         @map("cover_url") @db.VarChar(500)
+  logoUrl         String?         @map("logo_url") @db.VarChar(500)
+  clientId        String?         @map("client_id") @db.Uuid
+  dealId          String?         @map("deal_id") @db.Uuid
+  categoryId      String?         @map("category_id") @db.Uuid
+  projectType     String          @default("other") @map("project_type") @db.VarChar(60)
+  status          ProjectStatus   @default(planning)
+  statusKey       String?         @map("status_key") @db.VarChar(60)
+  priority        ProjectPriority @default(medium)
+  managerUserId   String?         @map("manager_user_id") @db.Uuid
+  startDate       DateTime?       @map("start_date") @db.Date
+  targetEndDate   DateTime?       @map("target_end_date") @db.Date
+  actualEndDate   DateTime?       @map("actual_end_date") @db.Date
+  budgetAmount    Decimal?        @map("budget_amount") @db.Decimal(18, 2)
+  budgetCurrency  String          @default("USD") @map("budget_currency") @db.VarChar(3)
+  estimatedHours  Decimal?        @map("estimated_hours") @db.Decimal(10, 2)
+  scope           String?
+  deliverablesSummary String?     @map("deliverables_summary")
+  resourceNotes   String?         @map("resource_notes")
+  tags            String[]        @default([])
+  customFields    Json            @default("{}") @map("custom_fields")
+  internalNotes   String?         @map("internal_notes")
+  createdBy       String?         @map("created_by") @db.Uuid
+  archivedAt      DateTime?       @map("archived_at") @db.Timestamptz(6)
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  members      ProjectMember[]
+  milestones   Milestone[]
+  deliverables Deliverable[]
+  updates      ProjectUpdate[]
+  tasks        Task[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId, status, archivedAt])
+  @@index([organizationId, managerUserId])
+  @@index([organizationId, clientId])
+  @@index([organizationId, targetEndDate])
+  @@index([organizationId, projectType])
+  @@map("projects")
+}
+
+model ProjectMember {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  projectId      String   @map("project_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  role           String   @default("member") @db.VarChar(30)
+  addedBy        String?  @map("added_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([organizationId, userId])
+  @@map("project_members")
+}
+
+model Milestone {
+  id             String          @id @default(uuid(7)) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  projectId      String          @map("project_id") @db.Uuid
+  title          String          @db.VarChar(200)
+  description    String?
+  dueDate        DateTime?       @map("due_date") @db.Date
+  status         MilestoneStatus @default(planned)
+  ownerUserId    String?         @map("owner_user_id") @db.Uuid
+  sortOrder      Int             @default(0) @map("sort_order")
+  completedAt    DateTime?       @map("completed_at") @db.Timestamptz(6)
+  createdBy      String?         @map("created_by") @db.Uuid
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  project      Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  deliverables Deliverable[]
+
+  @@index([organizationId, projectId, dueDate])
+  @@map("project_milestones")
+}
+
+model Deliverable {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  projectId      String            @map("project_id") @db.Uuid
+  milestoneId    String?           @map("milestone_id") @db.Uuid
+  title          String            @db.VarChar(200)
+  description    String?
+  status         DeliverableStatus @default(draft)
+  version        Int               @default(1)
+  fileId         String?           @map("file_id") @db.Uuid
+  linkUrl        String?           @map("link_url") @db.VarChar(500)
+  isClientVisible Boolean          @default(false) @map("is_client_visible")
+  dueDate        DateTime?         @map("due_date") @db.Date
+  submittedBy    String?           @map("submitted_by") @db.Uuid
+  submittedAt    DateTime?         @map("submitted_at") @db.Timestamptz(6)
+  approvedBy     String?           @map("approved_by") @db.Uuid
+  approvedAt     DateTime?         @map("approved_at") @db.Timestamptz(6)
+  createdBy      String?           @map("created_by") @db.Uuid
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  milestone Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, projectId, status])
+  @@map("project_deliverables")
+}
+
+model ProjectUpdate {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  projectId      String            @map("project_id") @db.Uuid
+  authorUserId   String            @map("author_user_id") @db.Uuid
+  title          String            @db.VarChar(200)
+  body           String
+  visibility     ContentVisibility @default(internal)
+  isPinned       Boolean           @default(false) @map("is_pinned")
+  publishedAt    DateTime?         @map("published_at") @db.Timestamptz(6)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, projectId, visibility, createdAt(sort: Desc)])
+  @@map("project_updates")
+}
+
+model Task {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  organizationId  String          @map("organization_id") @db.Uuid
+  projectId       String?         @map("project_id") @db.Uuid
+  clientId        String?         @map("client_id") @db.Uuid
+  parentTaskId    String?         @map("parent_task_id") @db.Uuid
+  milestoneId     String?         @map("milestone_id") @db.Uuid
+  title           String          @db.VarChar(240)
+  description     String?
+  status          TaskStatus      @default(backlog)
+  statusKey       String?         @map("status_key") @db.VarChar(60)
+  priority        TaskPriority    @default(medium)
+  createdBy       String?         @map("created_by") @db.Uuid
+  ownerUserId     String?         @map("owner_user_id") @db.Uuid
+  assigneeUserId  String?         @map("assignee_user_id") @db.Uuid
+  reviewerUserId  String?         @map("reviewer_user_id") @db.Uuid
+  startDate       DateTime?       @map("start_date") @db.Date
+  dueDate         DateTime?       @map("due_date") @db.Date
+  completedAt     DateTime?       @map("completed_at") @db.Timestamptz(6)
+  estimatedMinutes Int?           @map("estimated_minutes")
+  actualMinutes   Int             @default(0) @map("actual_minutes")
+  tags            String[]        @default([])
+  customFields    Json            @default("{}") @map("custom_fields")
+  isClientVisible Boolean         @default(false) @map("is_client_visible")
+  blockedReason   String?         @map("blocked_reason")
+  archivedAt      DateTime?       @map("archived_at") @db.Timestamptz(6)
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  project     Project?           @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  parent      Task?              @relation("TaskTree", fields: [parentTaskId], references: [id], onDelete: SetNull)
+  children    Task[]             @relation("TaskTree")
+  assignees   TaskAssignee[]
+  checklist   TaskChecklistItem[]
+  dependencies TaskDependency[]  @relation("TaskDependsOn")
+  dependents  TaskDependency[]   @relation("TaskBlocks")
+  followUps   TaskFollowUp[]
+  comments    TaskComment[]
+  reviews     TaskReview[]
+  activities  TaskActivity[]
+  timeEntries TimeEntry[]
+
+  @@index([organizationId, projectId, status])
+  @@index([organizationId, assigneeUserId, status, dueDate])
+  @@index([organizationId, parentTaskId])
+  @@index([organizationId, dueDate])
+  @@index([organizationId, status])
+  @@map("tasks")
+}
+
+model TaskAssignee {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  taskId         String   @map("task_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  isOwner        Boolean  @default(false) @map("is_owner")
+  assignedBy     String?  @map("assigned_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, userId])
+  @@index([organizationId, userId])
+  @@map("task_assignees")
+}
+
+model TaskChecklistItem {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  taskId         String    @map("task_id") @db.Uuid
+  title          String    @db.VarChar(240)
+  isRequired     Boolean   @default(true) @map("is_required")
+  isCompleted    Boolean   @default(false) @map("is_completed")
+  sortOrder      Int       @default(0) @map("sort_order")
+  completedBy    String?   @map("completed_by") @db.Uuid
+  completedAt    DateTime? @map("completed_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, taskId, sortOrder])
+  @@map("task_checklist_items")
+}
+
+model TaskDependency {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  taskId         String         @map("task_id") @db.Uuid
+  dependsOnTaskId String        @map("depends_on_task_id") @db.Uuid
+  type           DependencyType @default(blocks)
+  createdBy      String?        @map("created_by") @db.Uuid
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  task      Task @relation("TaskDependsOn", fields: [taskId], references: [id], onDelete: Cascade)
+  dependsOn Task @relation("TaskBlocks", fields: [dependsOnTaskId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, dependsOnTaskId])
+  @@index([organizationId, dependsOnTaskId])
+  @@map("task_dependencies")
+}
+
+model TaskFollowUp {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  taskId         String           @map("task_id") @db.Uuid
+  title          String           @db.VarChar(200)
+  description    String?
+  dueAt          DateTime         @map("due_at") @db.Timestamptz(6)
+  ownerUserId    String?          @map("owner_user_id") @db.Uuid
+  status         TaskFollowUpStatus @default(pending)
+  recurrence     FollowUpRecurrence @default(none)
+  completedAt    DateTime?        @map("completed_at") @db.Timestamptz(6)
+  createdBy      String?          @map("created_by") @db.Uuid
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, dueAt, status])
+  @@index([organizationId, taskId])
+  @@map("task_follow_ups")
+}
+
+model TaskComment {
+  id              String            @id @default(uuid(7)) @db.Uuid
+  organizationId  String            @map("organization_id") @db.Uuid
+  taskId          String            @map("task_id") @db.Uuid
+  authorUserId    String            @map("author_user_id") @db.Uuid
+  parentCommentId String?           @map("parent_comment_id") @db.Uuid
+  body            String
+  visibility      ContentVisibility @default(internal)
+  mentionedUserIds String[]         @default([]) @map("mentioned_user_ids")
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime?         @map("deleted_at") @db.Timestamptz(6)
+
+  task   Task          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  parent TaskComment?  @relation("CommentThread", fields: [parentCommentId], references: [id], onDelete: SetNull)
+  replies TaskComment[] @relation("CommentThread")
+
+  @@index([organizationId, taskId, createdAt])
+  @@map("task_comments")
+}
+
+model TaskReview {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  taskId         String         @map("task_id") @db.Uuid
+  reviewerUserId String         @map("reviewer_user_id") @db.Uuid
+  decision       ReviewDecision @default(pending)
+  comments       String?
+  requestedBy    String?        @map("requested_by") @db.Uuid
+  requestedAt    DateTime?      @map("requested_at") @db.Timestamptz(6)
+  decidedAt      DateTime?      @map("decided_at") @db.Timestamptz(6)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, taskId, decision])
+  @@index([organizationId, reviewerUserId, decision])
+  @@map("task_reviews")
+}
+
+model TaskActivity {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  taskId         String   @map("task_id") @db.Uuid
+  actorUserId    String?  @map("actor_user_id") @db.Uuid
+  type           String   @db.VarChar(60)
+  message        String?
+  data           Json?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, taskId, createdAt])
+  @@map("task_activities")
+}
+
+model TimeEntry {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  organizationId  String          @map("organization_id") @db.Uuid
+  projectId       String          @map("project_id") @db.Uuid
+  taskId          String?         @map("task_id") @db.Uuid
+  userId          String          @map("user_id") @db.Uuid
+  description     String?
+  workDate        DateTime        @map("work_date") @db.Date
+  startedAt       DateTime?       @map("started_at") @db.Timestamptz(6)
+  endedAt         DateTime?       @map("ended_at") @db.Timestamptz(6)
+  durationMinutes Int             @default(0) @map("duration_minutes")
+  billable        Boolean         @default(true)
+  source          String          @default("manual") @db.VarChar(20)
+  status          TimeEntryStatus @default(draft)
+  submittedAt     DateTime?       @map("submitted_at") @db.Timestamptz(6)
+  approvedBy      String?         @map("approved_by") @db.Uuid
+  approvedAt      DateTime?       @map("approved_at") @db.Timestamptz(6)
+  rejectionReason String?         @map("rejection_reason")
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  task Task? @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, userId, workDate])
+  @@index([organizationId, projectId, status])
+  @@map("time_entries")
+}
+
+model WorkflowRule {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String   @db.VarChar(160)
+  description    String?
+  eventType      String   @map("event_type") @db.VarChar(120)
+  conditions     Json       @default("{}")
+  actionType     String   @map("action_type") @db.VarChar(80)
+  actionConfig   Json       @default("{}") @map("action_config")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdBy      String?  @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  runs WorkflowRun[]
+
+  @@index([organizationId, eventType, isActive])
+  @@map("workflow_rules")
+}
+
+model WorkflowRun {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  ruleId         String            @map("rule_id") @db.Uuid
+  eventType      String            @map("event_type") @db.VarChar(120)
+  eventKey       String            @map("event_key") @db.VarChar(200)
+  entityType     String            @map("entity_type") @db.VarChar(80)
+  entityId       String            @map("entity_id") @db.VarChar(80)
+  status         WorkflowRunStatus @default(pending)
+  attempts       Int               @default(0)
+  maxAttempts    Int               @default(3) @map("max_attempts")
+  scheduledAt    DateTime          @default(now()) @map("scheduled_at") @db.Timestamptz(6)
+  startedAt      DateTime?         @map("started_at") @db.Timestamptz(6)
+  finishedAt     DateTime?         @map("finished_at") @db.Timestamptz(6)
+  lastError      String?           @map("last_error")
+  result         Json?
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  rule WorkflowRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, ruleId, eventKey])
+  @@index([organizationId, status, scheduledAt])
+  @@map("workflow_runs")
+}

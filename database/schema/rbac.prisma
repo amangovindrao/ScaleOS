@@ -20,6 +20,7 @@ model Department {
   id                 String    @id @default(uuid(7)) @db.Uuid
   organizationId     String    @map("organization_id") @db.Uuid
   name               String    @db.VarChar(160)
+  description        String?
   code               String    @db.VarChar(40)
   parentDepartmentId String?   @map("parent_department_id") @db.Uuid
   managerUserId      String?   @map("manager_user_id") @db.Uuid
@@ -44,6 +45,9 @@ model Team {
   departmentId   String?   @map("department_id") @db.Uuid
   name           String    @db.VarChar(160)
   description    String?
+  objectives     String?
+  status         String    @default("active") @db.VarChar(20)
+  visibility     String    @default("organization") @db.VarChar(20)
   leadUserId     String?   @map("lead_user_id") @db.Uuid
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)

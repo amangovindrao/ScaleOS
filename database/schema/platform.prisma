@@ -299,15 +299,77 @@ model IntegrationConnection {
   connectedBy            String?           @map("connected_by") @db.Uuid
   lastSyncedAt           DateTime?         @map("last_synced_at") @db.Timestamptz(6)
   lastError              String?           @map("last_error")
+  externalAccountId      String?           @map("external_account_id") @db.VarChar(200)
+  tokenExpiresAt         DateTime?         @map("token_expires_at") @db.Timestamptz(6)
+  lastRefreshAt          DateTime?         @map("last_refresh_at") @db.Timestamptz(6)
+  refreshFailureCount    Int               @default(0) @map("refresh_failure_count")
+  nextRetryAt            DateTime?         @map("next_retry_at") @db.Timestamptz(6)
+  webhookId              String?           @map("webhook_id") @db.VarChar(200)
+  connectedAt            DateTime?         @map("connected_at") @db.Timestamptz(6)
   createdAt              DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt              DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt              DateTime?         @map("deleted_at") @db.Timestamptz(6)
 
-  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  organization Organization               @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   syncRuns     IntegrationSyncRun[]
+  oauthStates  IntegrationOAuthState[]
+  webhookEvents IntegrationWebhookEvent[]
 
   @@index([organizationId])
   @@map("integration_connections")
+}
+
+model IntegrationOAuthState {
+  id                    String    @id @default(uuid(7)) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  connectionId          String    @map("connection_id") @db.Uuid
+  providerKey           String    @map("provider_key") @db.VarChar(60)
+  stateHash             String    @unique @map("state_hash") @db.VarChar(128)
+  encryptedCodeVerifier String?   @map("encrypted_code_verifier")
+  redirectUri           String    @map("redirect_uri") @db.VarChar(500)
+  createdBy             String?   @map("created_by") @db.Uuid
+  expiresAt             DateTime  @map("expires_at") @db.Timestamptz(6)
+  consumedAt            DateTime? @map("consumed_at") @db.Timestamptz(6)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  connection   IntegrationConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, connectionId])
+  @@map("integration_oauth_states")
+}
+
+enum WebhookEventStatus {
+  received
+  processed
+  failed
+  duplicate
+  ignored
+
+  @@map("webhook_event_status")
+}
+
+model IntegrationWebhookEvent {
+  id             String             @id @default(uuid(7)) @db.Uuid
+  organizationId String             @map("organization_id") @db.Uuid
+  connectionId   String             @map("connection_id") @db.Uuid
+  providerKey    String             @map("provider_key") @db.VarChar(60)
+  eventId        String             @map("event_id") @db.VarChar(200)
+  status         WebhookEventStatus @default(received)
+  signatureValid Boolean            @default(false) @map("signature_valid")
+  attempts       Int                @default(1)
+  payload        Json
+  error          String?
+  receivedAt     DateTime           @default(now()) @map("received_at") @db.Timestamptz(6)
+  processedAt    DateTime?          @map("processed_at") @db.Timestamptz(6)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  connection   IntegrationConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, eventId])
+  @@index([organizationId, connectionId, receivedAt(sort: Desc)])
+  @@map("integration_webhook_events")
 }
 
 model IntegrationSyncRun {

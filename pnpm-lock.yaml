@@ -59,6 +59,9 @@ importers:
       '@scaleon/database':
         specifier: workspace:*
         version: link:../../database
+      '@scaleon/permissions':
+        specifier: workspace:*
+        version: link:../../packages/permissions
       '@scaleon/shared':
         specifier: workspace:*
         version: link:../../packages/shared

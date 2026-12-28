@@ -98,3 +98,12 @@ API-level isolation tests (tenant switch, IDOR attempts, client-portal cross-cli
 - Every tenant table's main index starts with `organization_id` (e.g., `(organization_id, created_at desc, id desc)` for lists).
 - RLS policy uses `current_setting(..., true)` (STABLE, initPlan-cached per statement).
 - Connection pool: transaction-scoped `set_config(..., true)` works with transaction-mode PgBouncer. Keep transactions short; no external HTTP calls inside a tenant transaction (AI, storage, email happen outside or via outbox).
+
+## Prompt 1 implementation status
+
+- **Membership is the only path to tenant data.** The API resolves the active organization from the session's `active_organization_id` or the `x-organization-id` request header; the header value is verified against an active `organization_memberships` row for the authenticated user on every request. Knowing an organization ID is not sufficient (403/404).
+- **Switching**: `GET /organizations` lists only organizations the user belongs to; `POST /auth/switch-organization { organizationId }` validates membership and updates the session's active organization. Suspended organizations and suspended memberships are rejected.
+- **Tenant-scoped queries**: every organization-owned read/write in the Prompt 1 services is filtered by the resolved `organizationId` from the auth context (never from a body/query parameter), and foreign resources return 404 rather than leaking existence. The database migration keeps forced RLS as a second layer.
+- **ScaleOn's own organization** is a normal organization created through the API by its owner; no special tenant is seeded, and the platform super-admin layer is separate from organization roles.
+- **Invitations** are bound to the invited email; accepting requires signing in (or registering) with that email; tokens are hashed, single-use and expire after `AUTH_INVITATION_TTL_HOURS`.
+- **Tenant isolation tests** in `apps/api/test/platform-core.e2e.test.ts`: organization A cannot read, modify or delete organization B's departments/teams; cross-tenant switch and header access are rejected; audit logs and lists only contain the active organization's records.

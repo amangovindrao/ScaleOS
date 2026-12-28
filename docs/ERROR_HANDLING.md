@@ -89,3 +89,21 @@ See `docs/BACKGROUND_JOBS.md` §Failure handling. Job status rows (`background_j
 
 - Unexpected = bug: log full error with requestId, return `INTERNAL_ERROR`, keep the user's data consistent (transaction rollback).
 - Never swallow errors silently (no empty `catch {}`); if a failure is intentionally ignored (e.g., analytics ping), log at `debug` with context.
+
+## Prompt 1 error responses
+
+All API errors return the envelope:
+
+```json
+{ "error": { "code": "VALIDATION_ERROR", "message": "…", "details": { "field": ["message"] }, "requestId": "…" } }
+```
+
+- `VALIDATION_ERROR` 400 — Zod validation failures; `details` maps field paths to messages (surfaced inline in forms).
+- `UNAUTHENTICATED` 401 — missing/expired/revoked session.
+- `FORBIDDEN` 403 — missing permission, cross-tenant access via header/switch, cross-origin state change, suspended account or organization.
+- `NOT_FOUND` 404 — unknown or foreign resource (foreign tenant resources intentionally return 404).
+- `CONFLICT` 409 — duplicate email, duplicate slug/name, revoked/used invitation, last-owner protection, role in use.
+- `TOO_MANY_REQUESTS` 429 — rate limit or login lockout.
+- Internal errors return a generic message with `requestId`; stack traces are logged server-side only and never returned.
+
+The exception filter is `apps/api/src/common/http-exception.filter.ts`; the web client maps `details` to field errors (`ApiClientError.fieldErrors()` in `apps/web/src/lib/api.ts`).

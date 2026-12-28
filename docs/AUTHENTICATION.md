@@ -87,3 +87,18 @@ No token is ever logged, returned in JSON bodies (except the single email link t
 - Cookie flags; CSRF header/origin checks.
 - Enumeration resistance (identical responses).
 - Audit events emitted for all auth events.
+
+## 11. Prompt 1 implementation status
+
+Implemented in `apps/api/src/auth/`:
+
+- **Registration** `POST /api/v1/auth/register` `{ email, password, firstName, lastName, phone? }` — Zod validation, email normalisation, duplicate-email rejection (409), password strength policy (`password-policy.ts`, `validatePasswordStrength`), password hashed with scrypt (`crypto.ts`, format `scrypt$N$r$p$salt$hash`), user created `active`, session cookie set. Rate limit 10/min.
+- **Login** `POST /api/v1/auth/login` — generic `Invalid email or password` for unknown user or wrong password, dummy verify to equalise timing, per-account failed-attempt lockout with exponential backoff (`AUTH_LOGIN_MAX_ATTEMPTS`, `AUTH_LOCKOUT_BASE_SECONDS`), rejects `suspended`/`deactivated` users and suspended organizations. Rate limit 10/min.
+- **Sessions** — opaque 256-bit token in `scaleon_session` cookie (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` when `AUTH_COOKIE_SECURE=true`); only the SHA-256 hash is stored in `sessions.token_hash`; expiry from `AUTH_SESSION_TTL_HOURS` (default 168 h). `POST /auth/logout`, `POST /auth/logout-all`, `GET /auth/sessions`, `DELETE /auth/sessions/:id`, `POST /auth/change-password`, `POST /auth/switch-organization`.
+- **CSRF** — state-changing requests are rejected with 403 when an `Origin` header is present and is not `APP_WEB_URL`, `CORS_ORIGINS`, or the request's own host (same-origin policy in `auth.guard.ts`).
+- **Password recovery** — `POST /auth/forgot-password` always returns a generic response; `password_reset` token (32 random bytes, SHA-256 stored in `auth_tokens`, `AUTH_PASSWORD_RESET_TTL_MINUTES` default 30, single-use via atomic consume). `POST /auth/reset-password` updates the hash, revokes all sessions and writes an audit event.
+- **Email delivery is NOT configured by default.** With `EMAIL_PROVIDER=none` the API reports `email_not_configured` and does not claim an email was sent. For local development only, `AUTH_DEV_RETURN_TOKENS=true` (ignored when `NODE_ENV=production`) returns `devResetToken` / `devInvitationUrl` in the response so the flow can be exercised without a mail provider. Configure `EMAIL_PROVIDER=resend` with `RESEND_API_KEY` and `EMAIL_FROM` to enable delivery.
+- **Email verification is not implemented yet**; users are `active` on registration.
+- **Audit events**: `auth.register`, `auth.login.succeeded`, `auth.login.failed`, `auth.logout`, `auth.sessions.revoked_all`, `auth.session.revoked`, `auth.password_changed`, `auth.password_reset.requested`, `auth.password_reset.completed`, `organization.switched`, `invitation.accepted`.
+
+Client: `apps/web/src/app/(auth)/{login,register,forgot-password,reset-password,accept-invitation}` and `(app)/profile` (profile edit, avatar, password change, sessions).

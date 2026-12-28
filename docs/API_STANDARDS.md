@@ -118,3 +118,36 @@ Each implemented endpoint in future prompts ships with: purpose, method/path, pe
 ## 14. Testing standard for endpoints
 
 For each endpoint: happy path, validation failure (400 envelope), unauthenticated (401), forbidden (403), other-tenant/not-found (404), conflict/idempotency (409), pagination stability where list. Use Supertest against the Nest app with real PostgreSQL for integration tests.
+
+## Prompt 1 endpoint catalogue (base `/api/v1`)
+
+All endpoints require an authenticated session cookie unless marked public. Responses are JSON; errors use the standard envelope (`docs/ERROR_HANDLING.md`). The web app calls the API through the Next.js rewrite at `/api/*` (same origin, cookie travels automatically).
+
+| Area | Method & path | Notes |
+| --- | --- | --- |
+| Auth | `POST /auth/register` (public) | Creates user + session; 201 |
+| Auth | `POST /auth/login` (public) | 200; sets session cookie |
+| Auth | `POST /auth/logout`, `POST /auth/logout-all` | Revokes current / all sessions |
+| Auth | `GET /auth/me`, `GET /auth/sessions`, `DELETE /auth/sessions/:id` | Profile context, session list/revoke |
+| Auth | `POST /auth/change-password` | Verifies current password, revokes other sessions |
+| Auth | `POST /auth/switch-organization` | Body `{ organizationId }`, membership validated |
+| Auth | `POST /auth/forgot-password` (public), `POST /auth/reset-password` (public) | Single-use hashed token |
+| Users | `GET/PATCH /users/me`, `POST/GET/DELETE /users/me/avatar` | Profile, preferences, avatar (data URL up to 1 MB) |
+| Organizations | `GET /organizations`, `POST /organizations`, `GET /organizations/current/:id` | Create / list own organizations |
+| Organizations | `GET/PATCH /organizations/current`, `GET/PATCH /organizations/current/settings` | General, localization, branding, team defaults |
+| Organizations | `PATCH /organizations/current/security`, `GET /organizations/current/security-logs` | Password policy, session settings, security audit |
+| Organizations | `GET /organizations/current/dashboard`, `GET /organizations/current/audit-logs` | Real counts and recent audit events |
+| Members | `GET /organizations/current/members`, `GET/PATCH/DELETE /organizations/current/members/:id` | Role, department/team, status, removal, last-owner guard |
+| Invitations | `GET/POST /organizations/current/invitations`, `POST …/:id/resend`, `DELETE …/:id` | Create/revoke; email delivery only when configured |
+| Invitations | `GET /invitations/:token` (public), `POST /invitations/:token/accept` | Validate and accept for the invited email |
+| RBAC | `GET/POST /roles`, `GET /roles/permissions`, `PATCH/DELETE /roles/:id` | System roles protected |
+| Departments | `GET/POST /departments`, `GET/PATCH/DELETE /departments/:id`, `PUT /departments/:id/members` | Archive via `DELETE` (soft) |
+| Teams | `GET/POST /teams`, `GET/PATCH/DELETE /teams/:id`, `PUT /teams/:id/members` | Team lead, members, visibility |
+| Integrations | `GET/POST /organizations/current/integrations`, `PATCH/DELETE /organizations/current/integrations/:id` | Config foundations; status is `pending`/`disconnected` unless verified |
+| Subscriptions | `GET /organizations/current/subscription`, `GET /organizations/current/entitlements` | Plan, status, trial, effective features |
+| Platform | `GET /platform/overview`, `GET /platform/organizations`, `GET /platform/organizations/:id`, `POST /platform/organizations/:id/status` | Platform Super Admin only |
+| Platform | `GET /platform/users`, `GET /platform/audit-logs`, `GET /platform/plans`, `GET /platform/subscriptions`, `POST /platform/organizations/:id/subscription` | Platform-scope permissions |
+
+List endpoints accept `page`, `pageSize`, `search` where applicable and return `{ items, page, pageSize, total }`.
+
+Organization-scoped calls: the active organization comes from the session; an `x-organization-id` header may select another organization the user is an active member of.

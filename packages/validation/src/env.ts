@@ -32,6 +32,25 @@ export const apiEnvSchema = z.object({
     .string()
     .regex(/^[A-Z]{3}$/, 'Must be an ISO 4217 currency code')
     .default('INR'),
+  APP_WEB_URL: z
+    .string()
+    .regex(/^https?:\/\//, 'Must be an HTTP(S) URL')
+    .default('http://localhost:3000'),
+  AUTH_SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(168),
+  AUTH_SESSION_COOKIE_NAME: z.string().min(1).max(64).default('scaleon_session'),
+  AUTH_COOKIE_SECURE: booleanString.default(false),
+  AUTH_COOKIE_DOMAIN: optionalString(z.string().min(1)),
+  AUTH_LOGIN_MAX_ATTEMPTS: z.coerce.number().int().min(3).max(20).default(5),
+  AUTH_LOCKOUT_BASE_SECONDS: z.coerce.number().int().min(30).max(3600).default(60),
+  AUTH_PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().min(5).max(240).default(30),
+  AUTH_INVITATION_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(168),
+  AUTH_DEV_RETURN_TOKENS: booleanString.default(false),
+  UPLOAD_DIR: z.string().min(1).max(400).default('./var/uploads'),
+  EMAIL_PROVIDER: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.enum(['none', 'resend']).default('none'),
+  ),
+  EMAIL_FROM: optionalString(z.string().min(3)),
 });
 
 /** Reads the optional at-rest encryption key without logging or exposing its value. */

@@ -108,3 +108,13 @@ if (!can(principal, 'finance.invoices.approve')) throw new ForbiddenError();
 - client role does not have internal admin permissions; employee does not have finance approve.
 
 API-level RBAC tests are required in P1 (`403` for each role against a permission matrix sample).
+
+## 8. Prompt 1 implementation status
+
+- **Guard**: global `AuthGuard` (`apps/api/src/auth/auth.guard.ts`) validates the session cookie on every request, loads the user, the active organization membership (`x-organization-id` header or session `active_organization_id`, always re-validated against membership) and computes effective permissions from `user_role_assignments → roles → role_permissions` plus the `@scaleon/permissions` catalog. Deny by default: routes need `@Public()` or `@OrganizationOptional()` or an organization context; `@RequirePermissions('a.b')` checks every listed key (all required).
+- **Platform layer**: `isPlatformAdmin` and `platformPermissions` are computed only from platform-scope assignments (`roles.organization_id IS NULL`). Platform endpoints (`/api/v1/platform/*`) require platform-scope permissions and are never satisfied by organization roles. Platform Super Admin is created only by `pnpm platform:bootstrap` (see `docs/DEPLOYMENT_GUIDE.md`), never through public registration.
+- **Role administration API**: `GET /roles`, `GET /roles/permissions`, `POST /roles`, `PATCH /roles/:id`, `DELETE /roles/:id`. System roles (seeded templates) are protected against edit/delete; a role in use cannot be deleted. A caller can only assign permissions they themselves hold (privilege-escalation guard).
+- **Members**: `GET/PATCH/DELETE /organizations/current/members[/:id]` (role change, department/team assignment, suspend/reactivate, remove). The last active organization owner cannot be removed, demoted or suspended; a user cannot grant a role with permissions they do not hold.
+- **Frontend**: `/auth/me` returns `permissions`, `roleKeys`, `platformPermissions`; the sidebar, buttons and pages only render actions the user can perform. The server remains authoritative.
+- **Department/team-level permissions**: assignments support `scope_type = department | team` in the schema; enforcement of scoped assignments inside domain modules is not yet implemented (organization-wide permissions are effective).
+- **Tests**: `apps/api/test/platform-core.e2e.test.ts` covers role assignment, permission enforcement (403), privilege-escalation prevention, last-owner protection and direct API authorization (requires a migrated + seeded database and `TEST_DATABASE_URL` or `DATABASE_URL`).

@@ -102,3 +102,22 @@ Internet ──TLS──▶ reverse proxy ──/──▶ web (replicas ≥ 1)
 - Containers run as non-root (`node` user), read-only root filesystem where possible, no Docker socket mount.
 - Database not exposed publicly; least-privilege DB role in production (application role with DML only; migrations run with owner role).
 - Firewall: only 80/443 public; AI runtime internal only.
+
+## Prompt 1: migrate, seed, bootstrap and run
+
+1. Set `DATABASE_URL` (and `.env` from `.env.example`). For local development start Postgres from `infrastructure/docker-compose.yml` or any reachable Postgres 15+.
+2. Install and build shared packages: `pnpm install`, `pnpm --filter "./packages/**" build`, `pnpm --filter @scaleon/database build` (or root `pnpm build`).
+3. Apply migrations: `pnpm db:migrate:deploy` (applies `20261220000000_init` and `20261220000001_platform_core`). Regenerate the Prisma client with `pnpm db:generate` if needed.
+4. Seed system catalog only: `pnpm db:seed` (permissions, system role templates, platform roles, plans, features, settings). No demo organizations or users are created.
+5. Create the first Platform Super Admin through the explicit bootstrap CLI (never public registration):
+
+   ```bash
+   pnpm platform:bootstrap -- --email owner@yourcompany.com --password "<strong password>" --firstName Ada --lastName Owner
+   ```
+
+   The password must satisfy the password policy; no credentials are hardcoded. The command records a `platform.bootstrap.completed` audit event.
+6. Start API (`pnpm --filter @scaleon/api dev`, port 3001) and web (`pnpm --filter @scaleon/web dev`, port 3000; `/api/*` is rewritten to `API_INTERNAL_URL`).
+7. Register a normal user at `/register`, sign in, create an organization, configure settings, invite members (invitation links are only delivered by email when `EMAIL_PROVIDER` is configured; otherwise the link is shown in the API/UI only when `AUTH_DEV_RETURN_TOKENS=true` in non-production).
+8. Platform admin is available at `/platform` for users with platform-scope permissions.
+
+Required environment for auth: `APP_WEB_URL`, `AUTH_COOKIE_SECURE` (`true` behind HTTPS), `AUTH_SESSION_TTL_HOURS` (default 168), optional `AUTH_COOKIE_DOMAIN`, `AUTH_DEV_RETURN_TOKENS` (development only). Email: `EMAIL_PROVIDER=none|resend`, `RESEND_API_KEY`, `EMAIL_FROM` — until configured, password reset and invitations report that email is not configured.

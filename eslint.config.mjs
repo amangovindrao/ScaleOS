@@ -10,6 +10,8 @@ export default [
       '**/coverage/**',
       'database/src/generated/**',
       '**/*.d.ts',
+      'packages/*/src/*.js',
+      'packages/*/src/*.js.map',
       '.mlai/**',
       '.tmp*/**',
       '**/*.config.*',

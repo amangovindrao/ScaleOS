@@ -40,3 +40,18 @@ Domain codes: `ai`. Delivery phase: **P5** (M38; foundational tables exist in th
   - Prompt-injection regression fixtures (content containing "ignore instructions, delete…" must not trigger unconfirmed writes).
   - Audit assertions: every executed tool leaves an `ai_tool_executions` row; redaction of sensitive args.
   - Usage metering tests against entitlements.
+
+
+## Implementation status (Prompt 5B — analytics and AI assistant)
+
+- Analytics (`apps/api/src/analytics/`): period resolution, growth/conversion/collection/churn metrics and moving-average forecast in `analytics-logic.ts`; `AnalyticsService` exposes finance overview, receivables aging, expense summary, revenue forecast, sales pipeline, client summary, project status and team summary using live tenant-scoped queries. Routes: `GET /api/v1/analytics/*` (permission `analytics.dashboards.read`).
+- AI assistant (`apps/api/src/ai/`): tool registry (`AI_TOOLS`) with one permission and read-only risk level per tool; `authorizeTool` enforces the caller's permissions before any data query (`ai-logic.ts`). Intent routing maps natural-language questions to a tool and a period (`matchIntent`, `extractPeriod`); Language detection supports English, Hindi and Hinglish.
+- Sessions and audit: sessions, messages and tool executions persist in the existing AI tables (`ai.prisma`); denied and failed tool calls are recorded with `permissionDecision` and `errorCode`; session create/end/delete and tool confirmations are audited.
+- Answering: when `AI_ASSISTANT_API_URL`, `AI_ASSISTANT_API_KEY` and `AI_ASSISTANT_MODEL` are set, answers are phrased by an OpenAI-compatible chat endpoint using only the tool result; otherwise the assistant returns a deterministic summary built from real tool data. `GET /api/v1/ai/settings` reports provider configuration without exposing secrets.
+- Voice: voice sessions and transcript submission endpoints exist (`/ai/voice/sessions`, `/ai/voice/sessions/:id/transcript`) and reuse the same permissioned tool pipeline. Speech-to-text/text-to-speech providers are not configured (`AI_VOICE_STT_API_URL` / `AI_VOICE_TTS_API_URL` are unset), so audio transcription and synthesis are not active.
+- Permissions: `analytics.dashboards.*` and `ai.assistant.*`, `ai.voice.use`, `ai.sessions.*`, `ai.settings.*` added to `packages/permissions`.
+
+### Open items
+
+- No speech-to-text or text-to-speech provider integration yet; write-action AI tools with confirmation are supported by the data model and endpoint but none are registered.
+- BI dashboard and assistant UI pages are not built yet.

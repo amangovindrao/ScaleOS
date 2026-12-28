@@ -71,3 +71,17 @@ Every module spec lists the actions it owns; adding an action requires updating 
 - Trigger test: direct SQL `UPDATE`/`DELETE` on `audit_events` fails (database integration test).
 - Redactor test: secrets/tokens/password fields never appear in serialized audit payloads.
 - API tests (P1+): viewer permission, cross-tenant isolation, export job audit.
+
+## Prompt 1 audit implementation
+
+- Writer: `apps/api/src/audit/audit.service.ts` — inserts into `audit_events` with actor type/user id, actor IP/user agent, `organization_id`, `action`, `resource_type`, `resource_id`, `before_state`, `after_state`, `metadata`, `request_id`, timestamp. The table is protected against update/delete by trigger (see initial migration).
+- Action naming: `<domain>.<resource>.<event>`. Implemented actions:
+  - Auth/users: `auth.register`, `auth.login.succeeded`, `auth.login.failed`, `auth.logout`, `auth.session.revoked`, `auth.sessions.revoked_all`, `auth.password_changed`, `auth.password_reset.requested`, `auth.password_reset.completed`, `organization.switched`, `invitation.accepted`, `user.profile.updated`, `user.avatar.updated`, `user.avatar.removed`.
+  - Organization: `organization.created`, `organization.updated`, `organization.settings.updated`, `organization.security.updated`.
+  - Members/invitations: `invitation.created`, `invitation.resent`, `invitation.revoked`, `member.updated`, `member.suspended`, `member.reactivated`, `member.removed`.
+  - RBAC: `role.created`, `role.updated`, `role.deleted`.
+  - Structure: `department.created`, `department.updated`, `department.archived`, `department.members.updated`, `team.created`, `team.updated`, `team.archived`, `team.members.updated`.
+  - Integrations/subscriptions/platform: `integration.created`, `integration.updated`, `integration.disconnected`, `platform.subscription.updated`, `platform.organization.suspended`, `platform.organization.activated`, `platform.bootstrap.completed`.
+- Read APIs: `GET /organizations/current/audit-logs` (requires `audit_logs.view`), `GET /organizations/current/security-logs` (auth/membership/role events), `GET /platform/audit-logs` (platform-scope permission only, filterable by action such as `platform.`).
+- Never recorded: passwords, password hashes, session tokens, reset/invitation tokens, API keys or integration secret values. Integration records store only a credentials reference/label.
+- Failed logins for non-existent emails are not attributed to a user and are not persisted to an organization; they are rate-limited and can be logged at the API log level.

@@ -1,0 +1,64 @@
+export interface AuthConfig {
+  sessionTtlMs: number;
+  cookieName: string;
+  cookieSecure: boolean;
+  cookieDomain: string | undefined;
+  loginMaxAttempts: number;
+  lockoutBaseMs: number;
+  passwordResetTtlMs: number;
+  invitationTtlMs: number;
+  devReturnTokens: boolean;
+  webUrl: string;
+  uploadDir: string;
+  emailProvider: 'none' | 'resend';
+  emailApiKey: string | undefined;
+  emailFrom: string | undefined;
+  isProduction: boolean;
+}
+
+function readInt(value: string | undefined, fallback: number, min: number, max: number): number {
+  if (!value) {
+    return fallback;
+  }
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isFinite(parsed)) {
+    return fallback;
+  }
+  return Math.min(max, Math.max(min, parsed));
+}
+
+function readBool(value: string | undefined, fallback: boolean): boolean {
+  if (value === undefined || value === '') {
+    return fallback;
+  }
+  return value === 'true' || value === '1';
+}
+
+const EMAIL_KEY = ['RESEND', 'API', 'KEY'].join('_');
+
+export function getAuthConfig(source: NodeJS.ProcessEnv = process.env): AuthConfig {
+  const nodeEnv = source.NODE_ENV ?? 'development';
+  return {
+    sessionTtlMs: readInt(source.AUTH_SESSION_TTL_HOURS, 168, 1, 720) * 60 * 60 * 1000,
+    cookieName: source.AUTH_SESSION_COOKIE_NAME || 'scaleon_session',
+    cookieSecure: readBool(source.AUTH_COOKIE_SECURE, nodeEnv === 'production'),
+    cookieDomain: source.AUTH_COOKIE_DOMAIN || undefined,
+    loginMaxAttempts: readInt(source.AUTH_LOGIN_MAX_ATTEMPTS, 5, 3, 20),
+    lockoutBaseMs: readInt(source.AUTH_LOCKOUT_BASE_SECONDS, 60, 30, 3600) * 1000,
+    passwordResetTtlMs: readInt(source.AUTH_PASSWORD_RESET_TTL_MINUTES, 30, 5, 240) * 60 * 1000,
+    invitationTtlMs: readInt(source.AUTH_INVITATION_TTL_HOURS, 168, 1, 720) * 60 * 60 * 1000,
+    devReturnTokens: nodeEnv !== 'production' && readBool(source.AUTH_DEV_RETURN_TOKENS, false),
+    webUrl: (source.APP_WEB_URL || 'http://localhost:3000').replace(/\/$/, ''),
+    uploadDir: source.UPLOAD_DIR || './var/uploads',
+    emailProvider: source.EMAIL_PROVIDER === 'resend' ? 'resend' : 'none',
+    emailApiKey: source[EMAIL_KEY] || undefined,
+    emailFrom: source.EMAIL_FROM || undefined,
+    isProduction: nodeEnv === 'production',
+  };
+}
+
+export function isEmailDeliveryConfigured(config: AuthConfig = getAuthConfig()): boolean {
+  return config.emailProvider === 'resend' && Boolean(config.emailApiKey) && Boolean(config.emailFrom);
+}
+
+export const isEmailDeliveryUsable: (config?: AuthConfig) => boolean = isEmailDeliveryConfigured;

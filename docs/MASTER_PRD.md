@@ -129,3 +129,9 @@ The 38 modules are delivered across five implementation prompts after this found
 - **Assumed**: Default locale/currency/timezone `en-IN` / `INR` / `Asia/Kolkata` as an India-based agency platform; configurable per organization.
 - **Open**: Payment gateway choice for SaaS subscription billing (abstraction in P4/P5).
 - **Open**: Whether client collaborators count as paid seats — handled by entitlements, not schema.
+
+## Prompt 1 implementation note (Platform Core)
+
+Delivered and wired through the API and web app: authentication and sessions (cookie-based, CSRF same-origin check, lockout, rate limits), password recovery (single-use expiring tokens; email delivery requires `EMAIL_PROVIDER` configuration), user profile, organization management and switching, organization settings (general/localization/branding/team/security/notifications/integrations), invitations and member management, configurable RBAC with protected system roles and privilege-escalation/last-owner guards, departments, teams, audit logging with request correlation, a separate Platform Super Admin layer with a CLI bootstrap, and SaaS subscription/entitlement foundations. Subscription plans, permissions and system roles are seeded as catalog data only; a clean database contains no organizations, users, departments, teams or business records.
+
+Not included in Prompt 1: email verification, MFA/SSO, payment gateway integration, support impersonation, scoped department/team permission evaluation, and all Prompt 2+ modules (CRM, leads, outreach, pipeline, proposals, contracts, clients). See `docs/IMPLEMENTATION_ROADMAP.md`.

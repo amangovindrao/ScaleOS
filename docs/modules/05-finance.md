@@ -70,3 +70,22 @@ Money policy: amounts stored as `numeric(18,4)` in transaction currency with ISO
 - **Dependencies:** M09, M11, M23, M24, M25, M29.
 - **Failure cases:** stale aggregation after missed event → nightly reconciliation job recomputes from source data; rate change does not retroactively change approved historical cost (snapshot on entry/period); division by zero in margin → null-safe; currency mixing → group in org currency with stored rates.
 - **Testing requirements:** burn and margin math with fixtures, threshold alert dedupe, reconciliation job, permission scoping, RLS.
+
+
+## Implementation status (Prompt 5A)
+
+- Data model: `database/schema/finance.prisma` — settings, tax rates, invoices/items/revisions/events, payments, refunds, credit notes, approval policies and approvals, expense categories/expenses/reimbursements/recurring expenses, recurring invoices, vendors/vendor bills/vendor bill payments, gateway connections, gateway transactions, webhook events and finance documents. All tables are tenant-scoped through `organization_id`.
+- API module: `apps/api/src/finance/` (`finance-logic.ts`, `finance-shared.ts`, `billing.service.ts`, `expenses.service.ts`, `reports.service.ts`, `gateways.service.ts`, `finance.controller.ts`, `expenses.controller.ts`). Routes live under `/api/v1/finance/*`.
+- Money math: integer-cent BigInt calculations in `finance-logic.ts` (line gross/discount/net/tax/total, exclusive and inclusive tax, document numbering with financial-year tokens, due dates, balance and status derivation, aging buckets, recurring dates, expense transitions, approval levels, HMAC webhook verification).
+- Invoices: draft → pending approval → issued → partially paid → paid / overdue, with cancel and void, revision snapshots, append-only invoice events and payment/credit-note driven balance recalculation.
+- Payments and refunds: manual payments with outstanding-balance checks, refund request → approve/reject → process (payment status and invoice balance updated). Gateway payments are recorded only from signature-verified webhooks, idempotent per (connection, event id) and per provider transaction id.
+- Gateways: per-organization provider connections (`razorpay`, `stripe`, `payu`, `phonepe`, `generic`) with credentials encrypted via `CredentialCryptoService`; payment order creation is implemented for Razorpay and Stripe; raw card data is never stored.
+- Expenses, reimbursements, vendors, bills and recurring invoices: full status workflows, independent-approver enforcement, self-approval blocks, and scheduled recurring invoice generation (`POST /finance/recurring-invoices/generate-due`).
+- Reports: dashboard, aging, monthly revenue, client statement, project profitability, expense summary and tax summary.
+- Permissions: finance resources expanded in `packages/permissions` (`invoices`, `payments`, `refunds`, `credit_notes`, `expenses`, `reimbursements`, `vendors`, `vendor_bills`, `recurring_invoices`, `gateways`, `settings`, `reports`, `budgets`).
+
+### Open items
+
+- SQL migration for `finance.prisma` is not generated yet (the Prisma diff CLI produced no output in this environment); generate with `SHADOW_DATABASE_URL` set and apply with `prisma migrate deploy`.
+- Bulk reminders/scheduled overdue transition, PDF document rendering, and provider adapters for PayU/PhonePe payment collection are not implemented; those providers work for webhook verification only.
+- Finance web UI pages are not built yet.

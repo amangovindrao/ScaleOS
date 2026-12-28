@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   transpilePackages: ['@scaleon/ui', '@scaleon/types'],
   images: { unoptimized: true },
+  experimental: { workerThreads: true },
   async rewrites() {
     return [
       { source: '/api/:path*', destination: `${apiInternalUrl}/api/:path*` },

@@ -120,3 +120,24 @@ Unique module ownership: P1 owns M12/M28/M35 core; P2 owns M01–M11, M13; P3 ow
 - Each increment must leave `main` green (`pnpm check`) and deployable.
 - New decisions → ADR; new modules → spec + permissions + events + migration + tests in the same PR.
 - Measure: phase exit demo at 390 px and 1280 px, curl example per new endpoint, real DB integration tests, and no regressions in earlier isolation suites.
+
+## Prompt 1 delivered (Platform Core)
+
+- [x] Registration, login, logout, logout-all, session list/revoke, password change, forgot/reset password (email delivery external; `AUTH_DEV_RETURN_TOKENS` for local flows), account lockout, rate limits, audit events.
+- [x] User profile: name, email, phone, time zone, language, profile photo (data URL), account status.
+- [x] Organizations: create, list, current profile, settings (general, localization, branding, team defaults, security, notifications), dashboard counts, audit/security logs, switch organization, suspend (platform).
+- [x] Members: list, detail, role change, department/team assignment, suspend/reactivate, remove, last-owner protection.
+- [x] Invitations: create, list, resend, revoke, public validate + accept, expiry, single use, email-bound.
+- [x] RBAC: permission catalog from `@scaleon/permissions`, custom roles CRUD, protected system roles, privilege-escalation guard, backend guard on every route, permission-filtered navigation.
+- [x] Departments and teams: CRUD, archive (soft delete), members, leads/managers, visibility/objectives.
+- [x] Platform Super Admin layer: overview, organization list/detail/suspend/activate, users, audit logs, plans, subscriptions; bootstrap CLI `pnpm platform:bootstrap`.
+- [x] SaaS foundations: plans, features, plan features, organization subscriptions (status/trial/renewal/billing reference), entitlements endpoint; no payment gateway.
+- [x] Integrations settings foundations: configuration records with status and credentials reference; no provider is shown connected unless verified.
+- [x] Web UI (Next.js, light default, dark optional): auth pages, app shell with responsive sidebar, dashboards, members, roles, departments, teams, settings, profile, platform admin.
+- [x] Tests written: `apps/api/test/password-policy.test.ts`, `apps/api/test/platform-core.e2e.test.ts`.
+
+Verification note: lint, typecheck, unit/e2e tests and production build still need to be run in an environment where the toolchain is permitted; see the handoff summary for the commands.
+
+## Next: Prompt 2 (CRM & clients)
+
+Lead generation, outreach, follow-up, sales pipeline, proposals, contracts and client management, built on the organization, RBAC, audit and subscription foundations above.
