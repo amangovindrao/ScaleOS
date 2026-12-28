@@ -9,6 +9,8 @@ enum ClientStatus {
   paused
   completed
   archived
+
+  @@map("client_status")
 }
 
 enum ClientActivityType {
@@ -29,6 +31,8 @@ enum ClientActivityType {
   document
   integration
   system
+
+  @@map("client_activity_type")
 }
 
 enum DocumentCategory {
@@ -40,11 +44,15 @@ enum DocumentCategory {
   identity
   legal
   other
+
+  @@map("document_category")
 }
 
 enum ClientDocumentVisibility {
   internal
   client_portal
+
+  @@map("client_document_visibility")
 }
 
 enum ServicePricingModel {
@@ -52,6 +60,8 @@ enum ServicePricingModel {
   project
   hourly
   recurring
+
+  @@map("service_pricing_model")
 }
 
 enum BillingInterval {
@@ -59,6 +69,8 @@ enum BillingInterval {
   quarterly
   annual
   custom
+
+  @@map("billing_interval")
 }
 
 enum DealStatus {
@@ -67,6 +79,8 @@ enum DealStatus {
   lost
   cancelled
   postponed
+
+  @@map("deal_status")
 }
 
 enum ProposalStatus {
@@ -79,12 +93,16 @@ enum ProposalStatus {
   rejected
   expired
   withdrawn
+
+  @@map("proposal_status")
 }
 
 enum ProposalItemKind {
   service
   package
   custom
+
+  @@map("proposal_item_kind")
 }
 
 enum ContractStatus {
@@ -96,6 +114,8 @@ enum ContractStatus {
   expired
   terminated
   cancelled
+
+  @@map("contract_status")
 }
 
 enum OnboardingStatus {
@@ -103,6 +123,8 @@ enum OnboardingStatus {
   in_progress
   completed
   cancelled
+
+  @@map("onboarding_status")
 }
 
 enum OnboardingItemStatus {
@@ -111,6 +133,8 @@ enum OnboardingItemStatus {
   completed
   blocked
   skipped
+
+  @@map("onboarding_item_status")
 }
 
 enum HandoffStatus {
@@ -119,6 +143,8 @@ enum HandoffStatus {
   approved
   completed
   cancelled
+
+  @@map("handoff_status")
 }
 
 model SalesSetting {

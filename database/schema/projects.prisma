@@ -10,6 +10,8 @@ enum ProjectStatus {
   completed
   cancelled
   archived
+
+  @@map("project_status")
 }
 
 enum ProjectPriority {
@@ -17,6 +19,8 @@ enum ProjectPriority {
   medium
   high
   urgent
+
+  @@map("project_priority")
 }
 
 enum TaskStatus {
@@ -28,6 +32,8 @@ enum TaskStatus {
   blocked
   completed
   cancelled
+
+  @@map("task_status")
 }
 
 enum TaskPriority {
@@ -35,11 +41,15 @@ enum TaskPriority {
   medium
   high
   urgent
+
+  @@map("task_priority")
 }
 
 enum DependencyType {
   blocks
   related
+
+  @@map("dependency_type")
 }
 
 enum MilestoneStatus {
@@ -48,6 +58,8 @@ enum MilestoneStatus {
   completed
   delayed
   cancelled
+
+  @@map("milestone_status")
 }
 
 enum DeliverableStatus {
@@ -56,12 +68,16 @@ enum DeliverableStatus {
   approved
   rejected
   superseded
+
+  @@map("deliverable_status")
 }
 
 enum ContentVisibility {
   internal
   client_visible
   management_private
+
+  @@map("content_visibility")
 }
 
 enum ReviewDecision {
@@ -69,6 +85,8 @@ enum ReviewDecision {
   approved
   changes_requested
   rejected
+
+  @@map("review_decision")
 }
 
 enum TimeEntryStatus {
@@ -76,12 +94,16 @@ enum TimeEntryStatus {
   submitted
   approved
   rejected
+
+  @@map("time_entry_status")
 }
 
 enum TaskFollowUpStatus {
   pending
   completed
   cancelled
+
+  @@map("task_follow_up_status")
 }
 
 enum FollowUpRecurrence {
@@ -90,12 +112,16 @@ enum FollowUpRecurrence {
   weekly
   biweekly
   monthly
+
+  @@map("follow_up_recurrence")
 }
 
 enum TemplateItemKind {
   task
   milestone
   deliverable
+
+  @@map("template_item_kind")
 }
 
 enum WorkflowRunStatus {
@@ -103,6 +129,8 @@ enum WorkflowRunStatus {
   success
   failed
   skipped
+
+  @@map("workflow_run_status")
 }
 
 model ProjectStatusConfig {

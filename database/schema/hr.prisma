@@ -8,6 +8,8 @@ enum EmploymentType {
   intern
   probation
   consultant
+
+  @@map("employment_type")
 }
 
 enum EmploymentStatus {
@@ -17,12 +19,16 @@ enum EmploymentStatus {
   notice_period
   offboarded
   archived
+
+  @@map("employment_status")
 }
 
 enum WorkMode {
   office
   remote
   hybrid
+
+  @@map("work_mode")
 }
 
 enum InternStatus {
@@ -36,6 +42,8 @@ enum InternStatus {
   completed
   terminated
   withdrawn
+
+  @@map("intern_status")
 }
 
 enum RecruitmentStage {
@@ -51,6 +59,8 @@ enum RecruitmentStage {
   offer_declined
   joined
   withdrawn
+
+  @@map("recruitment_stage")
 }
 
 enum InterviewStatus {
@@ -58,6 +68,8 @@ enum InterviewStatus {
   completed
   cancelled
   no_show
+
+  @@map("interview_status")
 }
 
 enum OfferStatus {
@@ -67,6 +79,8 @@ enum OfferStatus {
   declined
   expired
   withdrawn
+
+  @@map("offer_status")
 }
 
 enum AttendanceStatus {
@@ -79,6 +93,8 @@ enum AttendanceStatus {
   holiday
   weekly_off
   missing
+
+  @@map("attendance_status")
 }
 
 enum AttendanceSource {
@@ -86,6 +102,8 @@ enum AttendanceSource {
   hr_manual
   biometric
   integration
+
+  @@map("attendance_source")
 }
 
 enum LeaveCategory {
@@ -95,6 +113,8 @@ enum LeaveCategory {
   unpaid
   comp_off
   custom
+
+  @@map("leave_category")
 }
 
 enum LeaveRequestStatus {
@@ -105,12 +125,16 @@ enum LeaveRequestStatus {
   rejected
   cancelled
   withdrawal_requested
+
+  @@map("leave_request_status")
 }
 
 enum PerformanceCycleStatus {
   draft
   active
   completed
+
+  @@map("performance_cycle_status")
 }
 
 enum ReviewType {
@@ -118,6 +142,8 @@ enum ReviewType {
   manager
   mentor
   peer
+
+  @@map("review_type")
 }
 
 enum ReviewStatus {
@@ -125,12 +151,16 @@ enum ReviewStatus {
   in_progress
   submitted
   completed
+
+  @@map("review_status")
 }
 
 enum TrainingStatus {
   not_started
   in_progress
   completed
+
+  @@map("training_status")
 }
 
 enum CertificateType {
@@ -140,11 +170,15 @@ enum CertificateType {
   experience_letter
   completion_certificate
   custom
+
+  @@map("certificate_type")
 }
 
 enum CertificateStatus {
   issued
   revoked
+
+  @@map("certificate_status")
 }
 
 enum AnnouncementAudience {
@@ -154,6 +188,8 @@ enum AnnouncementAudience {
   interns
   employees
   user
+
+  @@map("announcement_audience")
 }
 
 enum ChecklistStatus {
@@ -161,6 +197,8 @@ enum ChecklistStatus {
   in_progress
   completed
   cancelled
+
+  @@map("checklist_status")
 }
 
 enum HrDocumentStatus {
@@ -168,6 +206,8 @@ enum HrDocumentStatus {
   expired
   superseded
   deleted
+
+  @@map("hr_document_status")
 }
 
 model HrSetting {
