@@ -31,11 +31,12 @@ import {
   type AuthUserSummary,
   type AuthenticatedRequest,
 } from './auth.types';
-import { hashToken } from './crypto';
+import { csrfTokenFor, hashToken, safeEqualText } from './crypto';
 import { PermissionService } from './permission.service';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LAST_USED_REFRESH_MS = 5 * 60 * 1000;
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export function parseCookies(header: string | undefined): Record<string, string> {
   const result: Record<string, string> = {};
@@ -174,6 +175,14 @@ export class AuthGuard implements CanActivate {
       auth = await this.resolveAuthContext(request, token, requiredPermissions);
     }
 
+    // CSRF: any state-changing request made with a live session must carry that session's token.
+    if (auth && !SAFE_METHODS.has(request.method.toUpperCase())) {
+      const sent = request.header('x-csrf-token') ?? '';
+      if (!sent || !safeEqualText(sent, auth.csrfToken)) {
+        throw new AppError('FORBIDDEN', 403, 'Your session security token is missing or out of date. Reload the page and try again.');
+      }
+    }
+
     if (isPublic) {
       if (auth) {
         request.auth = auth;
@@ -258,6 +267,14 @@ export class AuthGuard implements CanActivate {
       return null;
     }
     if (session.expiresAt.getTime() <= Date.now()) {
+      return null;
+    }
+    const idleMs = getAuthConfig().sessionIdleMs;
+    if (Date.now() - session.lastUsedAt.getTime() > idleMs) {
+      await this.database.session.update({
+        where: { id: session.id },
+        data: { revokedAt: new Date(), revokeReason: 'idle_timeout' },
+      });
       return null;
     }
     if (Date.now() - session.lastUsedAt.getTime() > LAST_USED_REFRESH_MS) {
@@ -397,6 +414,7 @@ export class AuthGuard implements CanActivate {
       permissions: resolved.organizationPermissions,
       platformPermissions,
       isPlatformAdmin: platformPermissions.length > 0,
+      csrfToken: csrfTokenFor(session.tokenHash),
     };
   }
 }

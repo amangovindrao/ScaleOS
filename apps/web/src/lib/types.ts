@@ -30,6 +30,7 @@ export interface MeResponse {
   platformPermissions: string[];
   isPlatformAdmin: boolean;
   flags: { emailDeliveryConfigured: boolean };
+  csrfToken?: string;
 }
 
 export interface OrganizationProfile {

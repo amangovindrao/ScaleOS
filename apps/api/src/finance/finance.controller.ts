@@ -6,6 +6,7 @@ import { BillingService } from './billing.service';
 import { FinanceReportsService } from './reports.service';
 import { GatewaysService } from './gateways.service';
 import { FEATURES } from '@scaleon/types';
+import { Throttle } from '@nestjs/throttler';
 
 const lineSchema = z.object({
   serviceId: z.string().uuid().optional().nullable(),
@@ -550,6 +551,7 @@ export class FinanceController {
 
   @Public()
   @SkipFeatureCheck()
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
   @Post('webhooks/:connectionId')
   processWebhook(
     @Param('connectionId') connectionId: string,

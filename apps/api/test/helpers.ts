@@ -9,6 +9,9 @@ import {
   type PlatformClient,
 } from '@scaleon/database';
 import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/app.setup';
+import { APP_LOGGER, type AppLogger } from '../src/common/logger';
+import { APP_CONFIG, type AppConfig } from '../src/config/app-config';
 
 /**
  * Security suites need the separate logins from scripts/test-db.mjs. Run them with:
@@ -39,8 +42,9 @@ export async function bootTestApp(): Promise<TestApp> {
   process.env.AUTH_COOKIE_SECURE = 'false';
   process.env.EMAIL_PROVIDER = '';
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
-  app.setGlobalPrefix('api/v1');
+  // Same bootstrap as main.ts (Helmet, CORS, body limits, prefix), so tests see production behaviour.
+  const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false, bodyParser: false });
+  configureApp(app, app.get<AppConfig>(APP_CONFIG), app.get<AppLogger>(APP_LOGGER));
   await app.init();
   const owner = asPlatformClient(
     createPrismaClient({ connectionString: process.env.TEST_DATABASE_URL as string }),
@@ -57,6 +61,16 @@ export async function bootTestApp(): Promise<TestApp> {
       await appDb.$disconnect();
     },
   };
+}
+
+/** Reads the session's CSRF token and sends it on every later request, as the web app does. */
+export async function syncCsrf(agent: {
+  get: (url: string) => PromiseLike<{ body?: { csrfToken?: unknown } }>;
+}): Promise<string | null> {
+  const me = await agent.get('/api/v1/auth/me');
+  const token = typeof me.body?.csrfToken === 'string' ? me.body.csrfToken : null;
+  if (token) (agent as unknown as { set: (field: string, value: string) => void }).set('x-csrf-token', token);
+  return token;
 }
 
 export function uniqueSuffix(): string {
@@ -101,6 +115,7 @@ export async function createWorkspace(
     .send({ firstName: label, lastName: 'Tester', email, password: TEST_PASSWORD });
   if (![200, 201].includes(registered.status))
     throw new Error(`register failed: ${registered.status} ${JSON.stringify(registered.body)}`);
+  await syncCsrf(agent);
   const created = await agent
     .post('/api/v1/organizations')
     .send({

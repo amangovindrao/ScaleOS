@@ -18,6 +18,7 @@ import type { AuthContext, AuthenticatedRequest, RequestMeta } from '../auth/aut
 import { CurrentAuth, CurrentMeta, Public, RequirePermissions, CoreFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { MembersService } from './members.service';
+import { Throttle } from '@nestjs/throttler';
 
 const listQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
@@ -147,6 +148,7 @@ export class InvitationsController {
   constructor(private readonly authService: AuthService) {}
 
   @Public()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Get(':token')
   async preview(@Param('token') token: string) {
     const invitation = await this.authService.previewInvitation(token);
@@ -154,6 +156,7 @@ export class InvitationsController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post(':token/accept')
   async accept(
     @Param('token') token: string,

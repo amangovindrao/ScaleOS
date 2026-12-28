@@ -1,5 +1,6 @@
 import {
   createHash,
+  createHmac,
   randomBytes,
   scrypt as scryptCallback,
   timingSafeEqual,
@@ -96,4 +97,12 @@ export function safeEqualText(a: string, b: string): boolean {
   const left = Buffer.from(a);
   const right = Buffer.from(b);
   return left.length === right.length && timingSafeEqual(left, right);
+}
+
+/**
+ * CSRF token bound to one session: HMAC of the stored session hash. Not stored anywhere; the web app
+ * keeps it in memory (from /auth/me) and sends it as x-csrf-token on every state-changing request.
+ */
+export function csrfTokenFor(sessionTokenHash: string): string {
+  return createHmac('sha256', sessionTokenHash).update('scaleon-csrf-v1').digest('base64url');
 }

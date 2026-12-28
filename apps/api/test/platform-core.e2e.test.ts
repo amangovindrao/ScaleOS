@@ -6,6 +6,7 @@ import request from 'supertest';
 import { asPlatformClient, createPrismaClient, withPlatformAccess, type DatabaseClient } from '@scaleon/database';
 import { AppModule } from '../src/app.module';
 import { hashPassword } from '../src/auth/crypto';
+import { syncCsrf } from './helpers';
 
 const connectionString = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
 const suite = connectionString ? describe : describe.skip;
@@ -67,6 +68,7 @@ suite('Platform core end-to-end', () => {
       password,
     });
     expect(registered.status).toBe(201);
+    await syncCsrf(owner);
 
     const duplicate = await request(app.getHttpServer()).post('/api/v1/auth/register').send({
       firstName: 'Asha',
@@ -172,6 +174,7 @@ suite('Platform core end-to-end', () => {
       password,
     });
     expect([200, 201]).toContain(accepted.status);
+    await syncCsrf(invitee);
 
     const me = await invitee.get('/api/v1/auth/me');
     expect(me.status).toBe(200);
@@ -211,6 +214,7 @@ suite('Platform core end-to-end', () => {
       password,
     });
     expect(registered.status).toBe(201);
+    await syncCsrf(outsider);
 
     const created = await outsider.post('/api/v1/organizations').send({ name: `Other Co ${suffix}` });
     expect([200, 201]).toContain(created.status);
@@ -271,6 +275,7 @@ suite('Platform core end-to-end', () => {
 
       const relogin = await outsider.post('/api/v1/auth/login').send({ email: outsiderEmail, password: 'N3w-Str0ng-Password!' });
       expect([200, 201]).toContain(relogin.status);
+      await syncCsrf(outsider);
     }
   });
 
@@ -298,6 +303,7 @@ suite('Platform core end-to-end', () => {
 
     const login = await platformAdmin.post('/api/v1/auth/login').send({ email: platformEmail, password });
     expect([200, 201]).toContain(login.status);
+    await syncCsrf(platformAdmin);
 
     const overview = await platformAdmin.get('/api/v1/platform/overview');
     expect(overview.status).toBe(200);

@@ -8,6 +8,7 @@ import {
   Post,
   Res,
 } from '@nestjs/common';
+import { csrfTokenFor, hashToken } from './crypto';
 import { Throttle } from '@nestjs/throttler';
 import { z } from 'zod';
 import type { Response } from 'express';
@@ -98,6 +99,7 @@ export class AuthController {
     return {
       user: result.user,
       activeOrganizationId: result.activeOrganizationId,
+      csrfToken: result.sessionToken ? csrfTokenFor(hashToken(result.sessionToken)) : null,
     };
   }
 
@@ -115,6 +117,7 @@ export class AuthController {
     return {
       user: result.user,
       activeOrganizationId: result.activeOrganizationId,
+      csrfToken: result.sessionToken ? csrfTokenFor(hashToken(result.sessionToken)) : null,
     };
   }
 

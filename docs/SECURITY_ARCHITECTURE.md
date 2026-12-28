@@ -74,6 +74,20 @@ The `AuthGuard` refuses a route with no access policy (`This route has no access
 
 **Proved by** `apps/api/test/feature-gating.e2e.test.ts`: plan defaults per workspace type; features outside the plan return `403 FEATURE_NOT_ENTITLED`; global off blocks every workspace and beats a workspace override, and the data is still there afterwards; a plan change affects only that plan; workspace overrides turn features on and off and expire; seat and project limits return `403 LIMIT_REACHED`; workspace-type change rules and audit. `apps/api/test/deny-by-default.test.ts` also unit-tests the resolution order.
 
-## 6. Known gaps (tracked, not hidden)
+## 6. Sessions, CSRF, cookies, rate limits and headers
+
+| Control | Implementation | Proved by |
+| --- | --- | --- |
+| CSRF | Every state-changing request made with a live session must send `x-csrf-token`, an HMAC of that session's stored hash (`csrfTokenFor`). The web app gets it from `/auth/me` or the login response and keeps it **in memory only**. A foreign `Origin` is refused as before. | `session-security.e2e.test.ts`: missing, wrong and other-session tokens are refused; reads need none; foreign Origin refused |
+| Cookie | `HttpOnly`, `SameSite=Lax`, `Path=/`; over HTTPS with no cookie domain it is `Secure` and named `__Host-scaleon_session`, so subdomains cannot set or overwrite it. | cookie flag tests (HTTP and HTTPS) |
+| Idle timeout | A session unused for `AUTH_SESSION_IDLE_MINUTES` (default 720) is revoked with reason `idle_timeout`; absolute lifetime stays `AUTH_SESSION_TTL_HOURS` (168). | idle test |
+| Session list and revoke | `GET /auth/sessions`, `DELETE /auth/sessions/:id`, `POST /auth/logout-all`; responses never include token or password hashes. | sessions test, no-hash test |
+| Rate limits | Global limit plus explicit limits on every public route: register/login/reset (5–10/min), invitation view (30) and accept (10), payment webhook (120), career portal list (60) and apply (5). | repeated logins return 429 |
+| API headers | Helmet: CSP `default-src 'self'`, HSTS, `nosniff`, no `x-powered-by`. Tests boot the API with the same `configureApp` as production. | headers test |
+| Web headers | `src/proxy.ts` sets a CSP with a fresh nonce per request (`script-src 'self' 'nonce-…' 'strict-dynamic'`, `frame-ancestors 'none'`, `object-src 'none'`); `next.config.ts` adds `nosniff`, `X-Frame-Options: DENY`, Referrer-Policy, Permissions-Policy, COOP/CORP, and HSTS in production. Pages render per request so the nonce can be applied. Development additionally allows `unsafe-eval` and inline `<style>` for the Next.js dev overlay. | `apps/web/src/lib/csp.test.ts`, `apps/web/e2e/security-headers.spec.ts` (no CSP violations on any page, new nonce per request) |
+
+Gap: rate-limit counters are in memory per API process. With more than one API instance, use a shared store (Valkey) for the throttler.
+
+## 7. Known gaps (tracked, not hidden)
 
 - The Prisma schema and migrations still differ on 64 foreign keys, 7 indexes and 20 index names (no column or type differences). Do not run `prisma migrate dev` against a real database until this is reconciled. 47 enum names were mapped in this change, which fixed projects, tasks, HR and sales queries that failed against a migrated database.

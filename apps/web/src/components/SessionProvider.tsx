@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, isSessionInvalidError } from '@/lib/api';
+import { api, isSessionInvalidError, setCsrfToken } from '@/lib/api';
 import type { MeResponse } from '@/lib/types';
 
 interface SessionContextValue {
@@ -26,11 +26,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async (): Promise<MeResponse | null> => {
     try {
       const next = await api<MeResponse>('/auth/me');
+      setCsrfToken(next.csrfToken ?? null);
       setMe(next);
       setError(null);
       return next;
     } catch (err) {
       if (isSessionInvalidError(err)) {
+        setCsrfToken(null);
         setMe(null);
         setError(null);
         return null;
@@ -63,6 +65,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } catch {
       // Even if the session was already revoked, clear the local state.
     }
+    setCsrfToken(null);
     setMe(null);
   }, []);
 

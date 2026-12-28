@@ -560,6 +560,7 @@ export class AuthService {
     platformPermissions: string[];
     isPlatformAdmin: boolean;
     flags: { emailDeliveryConfigured: boolean };
+    csrfToken: string;
   }> {
     const organizations = await withPlatformAccess(this.platform, async (tx) => {
       const memberships = await tx.organizationMembership.findMany({
@@ -590,6 +591,7 @@ export class AuthService {
       platformPermissions: auth.platformPermissions,
       isPlatformAdmin: auth.isPlatformAdmin,
       flags: { emailDeliveryConfigured: isEmailDeliveryConfigured() },
+      csrfToken: auth.csrfToken,
     };
   }
 

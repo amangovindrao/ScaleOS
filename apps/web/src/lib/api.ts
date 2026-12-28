@@ -39,9 +39,20 @@ export interface ApiRequestOptions {
   signal?: AbortSignal;
 }
 
+/**
+ * CSRF token for the current session, held in memory only (never in browser storage).
+ * SessionProvider sets it from /auth/me; the API requires it on every state-changing request.
+ */
+let csrfToken: string | null = null;
+
+export function setCsrfToken(token: string | null): void {
+  csrfToken = token;
+}
+
 export async function api<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const method = options.method ?? 'GET';
   const headers: Record<string, string> = { Accept: 'application/json' };
+  if (method !== 'GET' && csrfToken) headers['x-csrf-token'] = csrfToken;
   let body: BodyInit | undefined;
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';

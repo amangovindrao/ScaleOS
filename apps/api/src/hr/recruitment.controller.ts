@@ -5,6 +5,7 @@ import { CurrentAuth, CurrentMeta, Public, RequirePermissions, type AuthContext,
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { RecruitmentService } from './recruitment.service';
 import { FEATURES } from '@scaleon/types';
+import { Throttle } from '@nestjs/throttler';
 
 const stageEnum = z.enum([
   'application_received',
@@ -295,6 +296,7 @@ export class PublicCareersController {
 
   @Public()
   @SkipFeatureCheck()
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @Get(':key/jobs')
   async listJobs(@Param('key') key: string) {
     const result = await this.recruitment.portalListJobs(key);
@@ -304,6 +306,7 @@ export class PublicCareersController {
 
   @Public()
   @SkipFeatureCheck()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post(':key/jobs/:jobOpeningId/apply')
   async apply(
     @Param('key') key: string,

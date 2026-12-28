@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 import { SessionProvider } from '@/components/SessionProvider';
 import './globals.css';
@@ -16,7 +17,9 @@ export const viewport: Viewport = {
   themeColor: '#f4f7fc',
 };
 
-export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+/** Rendered per request so Next.js can apply the CSP nonce from src/proxy.ts to its scripts. */
+export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  await connection();
   return (
     <html lang="en">
       <head>

@@ -34,6 +34,8 @@ export interface AuthContext {
   permissions: string[];
   platformPermissions: string[];
   isPlatformAdmin: boolean;
+  /** Per-session CSRF token (see csrfTokenFor). Required on state-changing requests. */
+  csrfToken: string;
 }
 
 export interface RequestMeta {
