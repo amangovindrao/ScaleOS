@@ -40,6 +40,14 @@
 | Argon2 binding | `@node-rs/argon2` | MIT | Password hashing (P1) |
 | Nodemailer | `nodemailer` | MIT (npm metadata at adoption, P1) | SMTP email |
 | Playwright | `@playwright/test` | Apache-2.0 | E2E tests |
+| axe-core for Playwright | `@axe-core/playwright` | MPL-2.0 | Accessibility checks in E2E tests. **Dev-only**, never shipped or imported by app code ([ADR-014](DECISIONS/ADR-014-panel-ui-design-direction.md)) |
+
+### Bundled font assets
+
+| Font | Source | Licence | Notes |
+| --- | --- | --- | --- |
+| Figtree (variable, latin + latin-ext) | `@fontsource-variable/figtree@6.0.0` files, copied into `apps/web/public/fonts/figtree/` | SIL OFL 1.1 | Licence shipped as `OFL.txt` beside the files ([ADR-014](DECISIONS/ADR-014-panel-ui-design-direction.md)) |
+| Bricolage Grotesque (variable, latin + latin-ext) | `@fontsource-variable/bricolage-grotesque@6.0.2` files, copied into `apps/web/public/fonts/bricolage-grotesque/` | SIL OFL 1.1 | Same as above |
 
 ## 4. Infrastructure components (as published by upstream — verify before distribution)
 

@@ -1,131 +1,94 @@
 # Design System
 
-Code: `packages/ui/src/tokens.css` (CSS custom properties), `packages/ui/src/components/*` (React primitives), consumed by `apps/web` through Tailwind CSS 4 `@theme inline` mapping.
+Code: `packages/ui/src/tokens.css` (CSS custom properties), `packages/ui/src/components/*` (React primitives), consumed by `apps/web` through Tailwind CSS 4 `@theme inline` mapping in `apps/web/src/app/globals.css`. App-level composites (shells, money path, search) live in `apps/web/src/components`.
 
-## 1. Brand assets — important note
+Decision record: [ADR-014](DECISIONS/ADR-014-panel-ui-design-direction.md) (light-only, self-hosted fonts).
 
-**No official ScaleOn logo, wordmark, colour palette or typography files exist in this repository.** Per product direction ("do not invent a new brand identity"), the system uses:
-- a plain text wordmark "ScaleOn OS",
-- a **provisional** neutral blue-and-slate palette documented below, chosen for accessibility and professionalism.
+## 1. Direction
 
-When official brand assets arrive: drop files into `apps/web/public/brand/`, update the logo component, and replace the brand values in `packages/ui/src/tokens.css` (only `--brand-*` raw values need to change for light theme, and their dark counterparts). No component changes required.
+Light, calm and slightly three-dimensional. Depth is used sparingly:
+
+- **Signature:** the 3D "money path" on the freelancer Today screen (four raised CSS 3D blocks: Proposed, Signed, Invoiced, Paid).
+- **Everywhere else:** three elevation levels, soft blue-grey shadows and buttons that press in.
+- **Flat on purpose:** tables, forms and long text stay flat so they are easy to scan.
+
+No WebGL. 3D is CSS transforms only. All motion stops under `prefers-reduced-motion`.
 
 ## 2. Token architecture
 
-Three layers:
-1. **Primitive palette** (`--slate-*`, `--blue-*`, `--green-*`, `--amber-*`, `--red-*`) — raw values, rarely used directly.
-2. **Semantic tokens** (`--color-background`, `--color-surface`, `--color-text`, …) — what components use. Theme switch (light default, `.dark`) only overrides semantic tokens.
-3. **Component tokens / Tailwind mapping** — `@theme inline` in `apps/web/src/app/globals.css` exposes semantic tokens as Tailwind utilities (`bg-surface`, `text-muted`, `border-line`, `bg-primary`…).
+1. **Raw tokens** in `tokens.css`, prefixed `--s-` (for example `--s-color-paid`).
+2. **Tailwind mapping** in `globals.css` (`@theme inline`) exposes them as utilities: `bg-surface`, `text-paid`, `shadow-e2`, `font-display`.
+3. **Component classes** use only those utilities; no raw hex in app code.
 
-## 3. Light theme (default) — provisional palette
+Contrast for every text and control pair is enforced by `apps/web/src/lib/tokens-contrast.test.ts`.
 
-| Semantic token | Value | Usage |
+## 3. Colour (light only)
+
+| Token | Value | Usage | Contrast |
+| --- | --- | --- | --- |
+| `background` | `#F4F7FC` | App background | — |
+| `surface` | `#FFFFFF` | Cards, sidebar, inputs | — |
+| `surface-subtle` | `#EEF2F9` | Table headers, hover wells | — |
+| `surface-sunken` | `#E6EBF5` | Tracks, inset wells | — |
+| `text` (ink) | `#17213A` | Main text | 15.97:1 on white |
+| `text-muted` | `#4A5675` | Secondary text | 7.29:1 on white |
+| `text-subtle` | `#5D6985` | Small print, meta | 5.49:1 on white |
+| `border` | `#DDE3EE` | Decorative dividers | — |
+| `border-strong` | `#7F8AA4` | Input and control borders | 3.46:1 on white, 3.22:1 on background |
+| `primary` | `#2F55E6` | Main actions, links, focus ring | 5.89:1 on white |
+| `primary-hover` | `#2447C8` | Hover and pressed | 7.47:1 on white |
+| `primary-soft` | `#EAF0FE` | Selected nav, tints | — |
+
+### Money status
+
+The requested values `#0F8A5F` (paid) and `#B86E00` (due) fall below 4.5:1 for small text, so each status has three tokens: a text shade, the original value as a fill (blocks, icons, large shapes), and a tint for badges.
+
+| Status | Text | Fill (requested value) | Tint | Text on white / on tint |
+| --- | --- | --- | --- | --- |
+| Paid | `#0A7550` | `#0F8A5F` | `#E6F4EE` | 5.72:1 / 5.05:1 |
+| Due | `#975A00` | `#B86E00` | `#FBF1E1` | 5.56:1 / 4.97:1 |
+| Overdue | `#B42D45` | `#C9364F` | `#FBEAED` | 6.17:1 / 5.32:1 |
+| Proposed | — | `#6B7A99` | — | fill only |
+
+`success`, `warning` and `danger` alias paid, due and overdue so older screens keep working. Status is never shown by colour alone: badges always carry a word.
+
+## 4. Typography
+
+| Role | Font | Notes |
 | --- | --- | --- |
-| `--color-background` | `#F8FAFC` | App background |
-| `--color-surface` | `#FFFFFF` | Cards, panels, inputs |
-| `--color-surface-subtle` | `#F1F5F9` | Table headers, hover wells |
-| `--color-text` | `#0F172A` | Primary text (contrast 17.9:1 on white) |
-| `--color-text-muted` | `#475569` | Secondary text (7.6:1 on white) |
-| `--color-text-subtle` | `#64748B` | Tertiary/meta (4.8:1 on white — AA normal text) |
-| `--color-border` | `#E2E8F0` | Dividers, input borders |
-| `--color-border-strong` | `#CBD5E1` | Emphasised borders |
-| `--color-primary` | `#2563EB` | Primary actions, focus, links (white text 5.2:1) |
-| `--color-primary-hover` | `#1D4ED8` | Hover/active |
-| `--color-primary-soft` | `#EFF6FF` | Tinted backgrounds, selected nav |
-| `--color-primary-text` | `#FFFFFF` | Text on primary |
-| `--color-success` / `--color-success-soft` | `#15803D` / `#F0FDF4` | Positive status |
-| `--color-warning` / `--color-warning-soft` | `#B45309` / `#FFFBEB` | Attention status |
-| `--color-danger` / `--color-danger-soft` | `#B91C1C` / `#FEF2F2` | Errors, destructive |
-| `--color-info` / `--color-info-soft` | `#1D4ED8` / `#EFF6FF` | Informational |
-| `--color-focus-ring` | `#2563EB` | 2 px outline, 2 px offset |
-| `--color-overlay` | `rgba(15, 23, 42, 0.45)` | Modal backdrop |
+| Headings (`h1`–`h3`, `.font-display`) | Bricolage Grotesque, variable 200–800 | Self-hosted, `apps/web/public/fonts/bricolage-grotesque/` |
+| Interface text | Figtree, variable 300–900 | Self-hosted, `apps/web/public/fonts/figtree/` |
+| Money | Figtree with `font-variant-numeric: tabular-nums` (`.money` class or `<Money>`) | Both fonts were checked for a `tnum` feature |
 
-## 4. Dark theme (optional, `.dark` class on `<html>`)
+Sizes: 12, 14, 16, 18, 20, 24, 30, 36 px (`text-xs` … `text-4xl`). Body 14–16 px, line height 1.5. Both fonts ship `latin` and `latin-ext` subsets (latin-ext includes ₹). Licence: SIL OFL 1.1, file next to each font.
 
-| Semantic token | Value |
-| --- | --- |
-| `--color-background` | `#0B1120` |
-| `--color-surface` | `#111827` |
-| `--color-surface-subtle` | `#1E293B` |
-| `--color-text` | `#F8FAFC` |
-| `--color-text-muted` | `#CBD5E1` |
-| `--color-text-subtle` | `#94A3B8` |
-| `--color-border` | `#1F2937` |
-| `--color-border-strong` | `#334155` |
-| `--color-primary` | `#60A5FA` |
-| `--color-primary-hover` | `#93C5FD` |
-| `--color-primary-soft` | `rgba(96, 165, 250, 0.14)` |
-| `--color-primary-text` | `#0B1120` |
-| `--color-success` / soft | `#4ADE80` / `rgba(74, 222, 128, 0.14)` |
-| `--color-warning` / soft | `#FBBF24` / `rgba(251, 191, 36, 0.14)` |
-| `--color-danger` / soft | `#F87171` / `rgba(248, 113, 113, 0.14)` |
-| `--color-focus-ring` | `#60A5FA` |
+## 5. Shape, elevation and motion
 
-Theme selection: `light` default, `dark`, or `system` stored in `localStorage` key `scaleon-theme`; applied by a tiny inline script to avoid flash; toggle in the header (client component in `packages/ui`).
+| Token | Value | Use |
+| --- | --- | --- |
+| `radius-sm` / `md` / `lg` / `xl` | 6 / 10 / 14 / 20 px | Badges / controls / cards / large panels |
+| `shadow-e1` | resting | Cards, sidebar |
+| `shadow-e2` | raised | Hovered cards, menus, 3D blocks |
+| `shadow-e3` | floating | Dialogs, search, mobile drawer |
+| `shadow-button` / `button-quiet` / `button-pressed` | bevel + drop / light bevel / inset | Primary and secondary buttons; `:active` swaps to the inset shadow and moves 1 px down |
+| `duration-fast` / `normal` / `slow` | 120 / 200 / 480 ms | Hover / state / money path rise; all `0` under reduced motion |
+| Touch target | ≥ 44 × 44 px under 640 px; 40 px controls on desktop | — |
 
-## 5. Typography
+## 6. Components
 
-| Token | Value |
-| --- | --- |
-| `--font-sans` | `ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
-| `--font-mono` | `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace` |
-| `--text-xs` … `--text-3xl` | 12, 14, 16, 18, 20, 24, 30 px |
-| Weights | 400 regular, 500 medium (labels/buttons), 600 semibold (headings), 700 only hero numerals |
+`packages/ui`: `Button` (primary, secondary, ghost, danger; press-in), `Card` (elevation 1–3), `Badge` (neutral, paid, due, overdue, info, primary), `Alert`, `Input`.
 
-No external font network requests by default (privacy + offline). If the official brand requires a web font, self-host it under `apps/web/public/fonts`.
+`apps/web/src/components`: app shells (freelancer and agency), sidebar, top bar with search (Ctrl K) and New menu, mobile drawer, `PageHeader` (one main action), `EmptyState`, `ErrorState` (with retry and request ID), skeletons, `Money`, `StatusBadge`, `SampleDataTag`, `Tabs`, `MoneyPath`.
 
-## 6. Spacing, radius, elevation, motion
+## 7. Component rules
 
-| Token | Value |
-| --- | --- |
-| Spacing scale | 4 px base: 1=4, 2=8, 3=12, 4=16, 5=20, 6=24, 8=32, 10=40, 12=48 |
-| `--radius-sm` / `md` / `lg` / `full` | 6 px / 8 px / 12 px / 9999 px |
-| `--shadow-sm` | `0 1px 2px rgba(15, 23, 42, 0.06)` |
-| `--shadow-md` | `0 4px 12px rgba(15, 23, 42, 0.10)` |
-| `--duration-fast` / `normal` | 120 ms / 200 ms; eased; disabled under `prefers-reduced-motion` |
-| Touch target | ≥ 44 × 44 px on mobile; desktop control height 36–40 px |
+- No raw hex colours, px spacing or magic z-index in app code; use tokens and utilities.
+- Interactive components need default, hover, active (pressed), focus-visible, disabled and loading states.
+- One filled primary button per screen.
+- Icons are inline SVG drawn for this project; decorative icons are `aria-hidden="true"`.
+- Sample data is always marked with `SampleDataTag`.
 
-## 7. Components (implemented in `packages/ui`)
+## 8. Testing and review
 
-| Component | Variants / notes |
-| --- | --- |
-| `Button` | `primary`, `secondary`, `ghost`, `danger`; sizes `sm`, `md`; `loading` state disables and shows spinner; renders `<button>` with `type` default `button` |
-| `Input` | label, hint, error, `aria-invalid`/`aria-describedby` wiring; forwards ref |
-| `Card` | surface + border + radius + padding; optional header/footer sections |
-| `Badge` | `neutral`, `success`, `warning`, `danger`, `info`; always text + colour |
-| `Alert` | `info`, `success`, `warning`, `danger`; `role="status"`/`alert` |
-| `ThemeToggle` + `ThemeScript` | Light/dark/system toggle using `scaleon-theme` localStorage key; inline script prevents FOUC |
-| `cn()` utility | class name joiner (no external dependency) |
-
-Future (P1+): Dialog (Radix), DropdownMenu, Tabs, Table, Toast, Skeleton, EmptyState, FormField, Select, Combobox, Tooltip, Pagination. Each added with keyboard and contrast tests.
-
-## 8. Component rules
-
-- No raw hex colours, px spacing or magic z-index in app code — use tokens/utilities.
-- Every component supports `className` passthrough and `ref` where interactive.
-- States required for interactive components: default, hover, active, focus-visible, disabled, loading, error, invalid.
-- Icons: inline SVG (Lucide-style paths, ISC licensed if copied — attribute in NOTICE); decorative icons `aria-hidden="true"`.
-
-## 9. Tailwind integration (web app)
-
-`apps/web/src/app/globals.css`:
-```css
-@import "tailwindcss";
-@import "@scaleon/ui/tokens.css";
-@source "../../../../packages/ui/src";
-
-@theme inline {
-  --color-background: var(--color-background);
-  --color-surface: var(--color-surface);
-  /* … all semantic tokens … */
-  --font-sans: var(--font-sans);
-  --radius-md: var(--radius-md);
-}
-```
-(Exact file uses the complete mapping; see `apps/web/src/app/globals.css`.) Note: Tailwind 4 `@theme inline` referencing same-named variables requires distinct names — the implementation uses `--color-*` for tokens and maps to Tailwind's `--color-*` namespace through `@theme inline` with the same names; verified in browser. If a name cycle occurs, rename raw tokens with a `--s-` prefix (documented in the file).
-
-## 10. Testing & review
-
-- Contrast checked with computed ratios for token pairs in light and dark.
-- Component tests (P1+) with Testing Library: keyboard activation, loading state, error wiring.
-- Browser review at 390 px and 1280 px for layout/overflow in both themes.
+- Token contrast: unit test (see section 2).
+- Playwright at 360 px and 1280 px: layout, keyboard paths, reduced motion and axe-core checks (`apps/web/e2e`).

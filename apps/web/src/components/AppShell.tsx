@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ThemeToggle } from '@scaleon/ui';
 import { cn } from '@scaleon/ui';
 import { useSession } from './SessionProvider';
 
@@ -173,7 +172,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
             {switchError ? <p className="mt-1 text-xs text-danger">{switchError}</p> : null}
           </div>
-          <ThemeToggle />
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>

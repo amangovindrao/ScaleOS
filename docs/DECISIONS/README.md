@@ -15,6 +15,7 @@
 | [ADR-011](ADR-011-file-storage.md) | File storage: S3-compatible adapter + local driver | Accepted (impl. P1/P2) |
 | [ADR-012](ADR-012-testing-quality.md) | Testing & quality gates: Vitest, Supertest, real PostgreSQL, Playwright, CI | Accepted |
 | [ADR-013](ADR-013-workspace-tooling.md) | pnpm workspaces with recursive scripts | Accepted |
+| [ADR-014](ADR-014-panel-ui-design-direction.md) | Light-only 3D panel UI, self-hosted OFL fonts, dev-only axe-core | Accepted |
 
 ## Adding an ADR
 

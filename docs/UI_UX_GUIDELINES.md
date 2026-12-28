@@ -56,7 +56,7 @@ Design tokens and components: `docs/DESIGN_SYSTEM.md`, `packages/ui/src/tokens.c
 
 ## 6. Typography & density
 
-- One type family: system UI stack; weights 400/500/600/700; no display fonts required for the app.
+- Two families, both self-hosted: Bricolage Grotesque for headings, Figtree for interface text; money in tabular figures (see `docs/DESIGN_SYSTEM.md`).
 - Body 14–16 px; headings 18–30 px; line-height 1.5 body, 1.2 headings; max 70 characters per line for prose.
 - Density: comfortable default (`h-10` controls, 44 px touch on mobile); tables compact but tap-friendly.
 
@@ -103,5 +103,5 @@ No official ScaleOn logo or palette was present in this repository. Until offici
 - Verified at 390 px and 1280 px in the browser with no overflow/clipping/overlap.
 - Loading, empty, error and permission-denied states exist.
 - Keyboard-only path works; focus visible; labels present.
-- No hardcoded colors/sizes outside tokens; light and dark both readable.
+- No hardcoded colors/sizes outside tokens; light theme only (ADR-014), contrast test passes.
 - No secrets or personal data exposed in client bundle or UI.

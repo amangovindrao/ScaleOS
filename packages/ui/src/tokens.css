@@ -1,38 +1,63 @@
 /*
- * ScaleOn OS design tokens — provisional neutral blue-and-slate system.
+ * ScaleOn OS design tokens: light, 3D-style system for the Freelancer and Agency panels.
  * Raw tokens are prefixed with --s- so Tailwind CSS 4 can map them to its
- * --color-* / --font-* / --text-* namespaces via @theme inline (apps/web).
- * Replace the values below when official brand assets are available.
+ * --color-* / --font-* / --shadow-* namespaces via @theme inline (apps/web/src/app/globals.css).
+ *
+ * Contrast is enforced by apps/web/src/lib/tokens-contrast.test.ts. Requested brand values that
+ * failed WCAG 2.2 AA for small text keep their original value as a *-fill token (blocks, icons,
+ * large shapes) and use a darker shade for text.
  */
 
 :root {
   color-scheme: light;
 
-  --s-color-background: #f8fafc;
+  /* Surfaces and ink */
+  --s-color-background: #f4f7fc;
   --s-color-surface: #ffffff;
-  --s-color-surface-subtle: #f1f5f9;
-  --s-color-text: #0f172a;
-  --s-color-text-muted: #475569;
-  --s-color-text-subtle: #64748b;
-  --s-color-border: #e2e8f0;
-  --s-color-border-strong: #cbd5e1;
-  --s-color-primary: #2563eb;
-  --s-color-primary-hover: #1d4ed8;
-  --s-color-primary-soft: #eff6ff;
-  --s-color-primary-text: #ffffff;
-  --s-color-success: #15803d;
-  --s-color-success-soft: #f0fdf4;
-  --s-color-warning: #b45309;
-  --s-color-warning-soft: #fffbeb;
-  --s-color-danger: #b91c1c;
-  --s-color-danger-soft: #fef2f2;
-  --s-color-info: #1d4ed8;
-  --s-color-info-soft: #eff6ff;
-  --s-color-focus-ring: #2563eb;
-  --s-color-overlay: rgba(15, 23, 42, 0.45);
+  --s-color-surface-subtle: #eef2f9;
+  --s-color-surface-sunken: #e6ebf5;
+  --s-color-text: #17213a;
+  --s-color-text-muted: #4a5675;
+  --s-color-text-subtle: #5d6985;
+  --s-color-border: #dde3ee;
+  --s-color-border-strong: #7f8aa4;
+  --s-color-overlay: rgba(23, 33, 58, 0.45);
 
+  /* Primary */
+  --s-color-primary: #2f55e6;
+  --s-color-primary-hover: #2447c8;
+  --s-color-primary-soft: #eaf0fe;
+  --s-color-primary-text: #ffffff;
+  --s-color-focus-ring: #2f55e6;
+
+  /* Money status: text shade / original fill / tint */
+  --s-color-paid: #0a7550;
+  --s-color-paid-fill: #0f8a5f;
+  --s-color-paid-soft: #e6f4ee;
+  --s-color-due: #975a00;
+  --s-color-due-fill: #b86e00;
+  --s-color-due-soft: #fbf1e1;
+  --s-color-overdue: #b42d45;
+  --s-color-overdue-fill: #c9364f;
+  --s-color-overdue-soft: #fbeaed;
+  --s-color-proposed-fill: #6b7a99;
+
+  /* Generic status aliases used by existing screens */
+  --s-color-success: var(--s-color-paid);
+  --s-color-success-soft: var(--s-color-paid-soft);
+  --s-color-warning: var(--s-color-due);
+  --s-color-warning-soft: var(--s-color-due-soft);
+  --s-color-danger: var(--s-color-overdue);
+  --s-color-danger-fill: var(--s-color-overdue-fill);
+  --s-color-danger-soft: var(--s-color-overdue-soft);
+  --s-color-info: #2447c8;
+  --s-color-info-soft: #eaf0fe;
+
+  /* Type */
   --s-font-sans:
-    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
+  --s-font-display: 'Bricolage Grotesque', 'Figtree', ui-sans-serif, system-ui, sans-serif;
   --s-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --s-text-xs: 0.75rem;
@@ -42,19 +67,45 @@
   --s-text-xl: 1.25rem;
   --s-text-2xl: 1.5rem;
   --s-text-3xl: 1.875rem;
+  --s-text-4xl: 2.25rem;
 
+  /* Shape */
   --s-radius-sm: 6px;
-  --s-radius-md: 8px;
-  --s-radius-lg: 12px;
+  --s-radius-md: 10px;
+  --s-radius-lg: 14px;
+  --s-radius-xl: 20px;
   --s-radius-full: 9999px;
 
-  --s-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --s-shadow-md: 0 4px 12px rgba(15, 23, 42, 0.1);
+  /*
+   * Elevation: three levels of soft blue-grey shadow.
+   * e1 resting cards and the sidebar, e2 raised (hover, menus, 3D blocks), e3 dialogs.
+   */
+  --s-shadow-e1: 0 1px 2px rgba(23, 33, 58, 0.06), 0 2px 6px -2px rgba(47, 85, 230, 0.08);
+  --s-shadow-e2: 0 2px 4px rgba(23, 33, 58, 0.05), 0 10px 24px -6px rgba(47, 85, 230, 0.16);
+  --s-shadow-e3: 0 4px 10px rgba(23, 33, 58, 0.08), 0 28px 56px -12px rgba(23, 33, 58, 0.28);
 
+  /* Buttons that press in */
+  --s-shadow-button:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -2px 0 rgba(12, 22, 60, 0.22),
+    0 1px 2px rgba(23, 33, 58, 0.14), 0 4px 10px -3px rgba(47, 85, 230, 0.4);
+  --s-shadow-button-quiet: inset 0 -2px 0 rgba(23, 33, 58, 0.07), 0 1px 2px rgba(23, 33, 58, 0.08);
+  --s-shadow-button-pressed: inset 0 2px 4px rgba(12, 22, 60, 0.28);
+
+  /* Legacy aliases */
+  --s-shadow-sm: var(--s-shadow-e1);
+  --s-shadow-md: var(--s-shadow-e2);
+
+  /* Motion */
   --s-duration-fast: 120ms;
   --s-duration-normal: 200ms;
+  --s-duration-slow: 480ms;
+  --s-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/*
+ * Dark theme: kept for later but unused. The app is light-only (the theme script and toggle were
+ * removed from apps/web), so nothing adds the .dark class. The 3D shadows are tuned for light.
+ */
 .dark {
   color-scheme: dark;
 
@@ -80,14 +131,12 @@
   --s-color-info-soft: rgba(96, 165, 250, 0.14);
   --s-color-focus-ring: #60a5fa;
   --s-color-overlay: rgba(2, 6, 23, 0.7);
-
-  --s-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --s-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --s-duration-fast: 0ms;
     --s-duration-normal: 0ms;
+    --s-duration-slow: 0ms;
   }
 }
