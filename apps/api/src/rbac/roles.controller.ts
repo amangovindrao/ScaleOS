@@ -1,9 +1,10 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
-import { CurrentAuth, CurrentMeta, RequirePermissions } from '../auth/auth.types';
+import { CurrentAuth, CurrentMeta, RequirePermissions, CoreFeature, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { RolesService } from './roles.service';
+import { FEATURES } from '@scaleon/types';
 
 const createRoleSchema = z.object({
   name: z.string().trim().min(2, 'Role name is required').max(120),
@@ -17,6 +18,7 @@ const updateRoleSchema = z.object({
   permissionKeys: z.array(z.string().trim().min(3).max(120)).max(500).optional(),
 });
 
+@CoreFeature()
 @Controller('roles')
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
@@ -34,6 +36,7 @@ export class RolesController {
   }
 
   @RequirePermissions('platform.roles.manage')
+  @RequireFeature(FEATURES.governanceCustomRbac)
   @Post()
   async create(
     @CurrentAuth() auth: AuthContext,
@@ -44,6 +47,7 @@ export class RolesController {
   }
 
   @RequirePermissions('platform.roles.manage')
+  @RequireFeature(FEATURES.governanceCustomRbac)
   @Patch(':id')
   async update(
     @CurrentAuth() auth: AuthContext,
@@ -55,6 +59,7 @@ export class RolesController {
   }
 
   @RequirePermissions('platform.roles.manage')
+  @RequireFeature(FEATURES.governanceCustomRbac)
   @Delete(':id')
   async remove(
     @CurrentAuth() auth: AuthContext,

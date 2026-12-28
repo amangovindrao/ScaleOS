@@ -46,6 +46,34 @@ Only these files may use `withPlatformAccess` (enforced by `apps/api/test/platfo
 | `finance/gateways.service.ts` | 1 | Payment webhook: workspace from the connection id |
 | `hr/recruitment.service.ts` | 1 | Public career portal: workspace from a portal key |
 
-## 4. Known gaps (tracked, not hidden)
+## 4. Deny by default
+
+Every route declares exactly one access policy, and every workspace route declares a feature:
+
+| Decorator | Meaning |
+| --- | --- |
+| `@Public()` | No login. 12 routes: health, system info, register, login, password reset, invitation view/accept, payment webhook, public career portal. |
+| `@OrganizationOptional()` | Signed in; no workspace needed (own profile, sessions, workspace list). |
+| `@MemberAccess()` | Any active member of the current workspace. |
+| `@RequirePermissions(...)` | Workspace member with these permissions. |
+| `@RequirePlatformPermissions(...)` | In-app platform admin (to be retired for the Owner Console). |
+| `@RequireFeature(...)` / `@CoreFeature()` | Required on every `MemberAccess`/`RequirePermissions` route. |
+
+The `AuthGuard` refuses a route with no access policy (`This route has no access policy`) or a workspace route with no feature policy, before reading the session. `FeatureGuard` then checks the features.
+
+**Proved by** `apps/api/test/route-policy.test.ts` (static: all 350+ routes, the public list is fixed, every feature key exists) and `apps/api/test/deny-by-default.test.ts` (runtime: the real guard refuses an undeclared route and a workspace route without a feature).
+
+## 5. Workspace type, features, plans and limits
+
+- `organizations.workspace_type` (`freelancer` | `agency`, default `agency`) picks the UI panel only. It is set at onboarding, backfilled from the old `business_type = 'freelancer'` answer, and changed through `POST /organizations/current/workspace-type` (permission `platform.organization.manage`, audited). Freelancer to agency always works; agency to freelancer is refused while more than one internal member is active.
+- Feature keys and limits live in `packages/types/src/features.ts` (shared by API, web and Owner Console). Plans are in `database/src/plan-catalog.ts`: Freelancer Free, Freelancer Pro, Agency Starter, Agency Growth, Agency Scale, and a hidden **Legacy (all features)** plan that keeps workspaces created before plans existed exactly as they were. Feature sets, limits and prices are starting values for the Owner Console; prices are 0 until billing ships.
+- Resolution (`FeatureService`, section 12 of the plan): **global off > workspace override (unexpired) > plan > feature default**. Turning a feature off blocks the API and hides the menu item; it never deletes data.
+- Limits enforced today: seats (invite and accept; guests excluded) and active projects. Active clients are enforced when the clients API lands. Storage and AI requests are catalogued but not yet enforced.
+- Results are cached for `FEATURE_CACHE_TTL_MS` (default 10 s) per API process, so a change in the Owner Console takes effect within that time.
+- The web app reads `GET /organizations/current/entitlements`, which uses the same `FeatureService` decision, and hides menu and New items whose feature is off.
+
+**Proved by** `apps/api/test/feature-gating.e2e.test.ts`: plan defaults per workspace type; features outside the plan return `403 FEATURE_NOT_ENTITLED`; global off blocks every workspace and beats a workspace override, and the data is still there afterwards; a plan change affects only that plan; workspace overrides turn features on and off and expire; seat and project limits return `403 LIMIT_REACHED`; workspace-type change rules and audit. `apps/api/test/deny-by-default.test.ts` also unit-tests the resolution order.
+
+## 6. Known gaps (tracked, not hidden)
 
 - The Prisma schema and migrations still differ on 64 foreign keys, 7 indexes and 20 index names (no column or type differences). Do not run `prisma migrate dev` against a real database until this is reconciled. 47 enum names were mapped in this change, which fixed projects, tasks, HR and sales queries that failed against a migrated database.

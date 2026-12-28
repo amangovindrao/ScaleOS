@@ -1,8 +1,9 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta } from '../auth/auth.types';
+import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { FollowUpsService } from './followups.service';
+import { FEATURES } from '@scaleon/types';
 
 const followUpListSchema = z.object({
   view: z.enum(['today', 'upcoming', 'overdue', 'completed', 'mine', 'team', 'all']).optional(),
@@ -49,6 +50,7 @@ const rescheduleSchema = z.object({
 });
 const cancelSchema = z.object({ reason: z.string().trim().max(1000).optional().nullable() });
 
+@RequireFeature(FEATURES.crmBasic)
 @Controller('crm/follow-ups')
 export class FollowUpsController {
   constructor(private readonly followUps: FollowUpsService) {}

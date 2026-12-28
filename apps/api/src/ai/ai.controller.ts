@@ -1,8 +1,9 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta } from '../auth/auth.types';
+import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AssistantService } from './assistant.service';
+import { FEATURES } from '@scaleon/types';
 
 const periodSchema = z.object({
   preset: z.enum(['today', '7d', '30d', 'month', 'quarter', 'year', 'custom']).optional(),
@@ -25,6 +26,7 @@ const voiceSessionSchema = z.object({ language: z.string().trim().max(35).option
 
 const toolDecisionSchema = z.object({ decision: z.enum(['approved', 'rejected']) });
 
+@RequireFeature(FEATURES.aiTextCopilot)
 @Controller('ai')
 export class AiController {
   constructor(private readonly assistant: AssistantService) {}
@@ -103,6 +105,7 @@ export class AiController {
     return this.assistant.deleteSession(auth, meta, id);
   }
 
+  @RequireFeature(FEATURES.aiVoice)
   @Post('voice/sessions')
   @RequirePermissions('ai.voice.use')
   createVoiceSession(
@@ -113,6 +116,7 @@ export class AiController {
     return this.assistant.createVoiceSession(auth, meta, body);
   }
 
+  @RequireFeature(FEATURES.aiVoice)
   @Post('voice/sessions/:id/transcript')
   @RequirePermissions('ai.voice.use')
   submitTranscript(

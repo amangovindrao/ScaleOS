@@ -1,8 +1,9 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta } from '../auth/auth.types';
+import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { ExpensesService } from './expenses.service';
+import { FEATURES } from '@scaleon/types';
 
 const paymentMethodEnum = z.enum(['bank_transfer', 'upi', 'cash', 'card', 'payment_gateway', 'other']);
 
@@ -124,6 +125,7 @@ const billListSchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(200).default(25),
 });
 
+@RequireFeature(FEATURES.financeExpenses)
 @Controller('finance')
 export class ExpensesController {
   constructor(private readonly expenses: ExpensesService) {}
@@ -239,12 +241,14 @@ export class ExpensesController {
     return this.expenses.decideReimbursement(auth, meta, id, body.action, body);
   }
 
+  @RequireFeature(FEATURES.financeApprovalPolicies)
   @Get('approval-policies')
   @RequirePermissions('finance.settings.read')
   listPolicies(@CurrentAuth() auth: AuthContext) {
     return this.expenses.listApprovalPolicies(auth);
   }
 
+  @RequireFeature(FEATURES.financeApprovalPolicies)
   @Post('approval-policies')
   @RequirePermissions('finance.settings.manage')
   savePolicy(
@@ -255,12 +259,14 @@ export class ExpensesController {
     return this.expenses.saveApprovalPolicy(auth, meta, body);
   }
 
+  @RequireFeature(FEATURES.financeVendorsPo)
   @Get('vendors')
   @RequirePermissions('finance.vendors.read')
   listVendors(@CurrentAuth() auth: AuthContext, @Query('search') search?: string) {
     return this.expenses.listVendors(auth, search);
   }
 
+  @RequireFeature(FEATURES.financeVendorsPo)
   @Post('vendors')
   @RequirePermissions('finance.vendors.create')
   createVendor(
@@ -271,6 +277,7 @@ export class ExpensesController {
     return this.expenses.createVendor(auth, meta, body);
   }
 
+  @RequireFeature(FEATURES.financeVendorsPo)
   @Patch('vendors/:id')
   @RequirePermissions('finance.vendors.update')
   updateVendor(
@@ -282,6 +289,7 @@ export class ExpensesController {
     return this.expenses.updateVendor(auth, meta, id, body);
   }
 
+  @RequireFeature(FEATURES.financeVendorsPo)
   @Get('vendor-bills')
   @RequirePermissions('finance.vendor_bills.read')
   listVendorBills(
@@ -291,6 +299,7 @@ export class ExpensesController {
     return this.expenses.listVendorBills(auth, query);
   }
 
+  @RequireFeature(FEATURES.financeVendorsPo)
   @Post('vendor-bills')
   @RequirePermissions('finance.vendor_bills.create')
   createVendorBill(
@@ -301,6 +310,7 @@ export class ExpensesController {
     return this.expenses.createVendorBill(auth, meta, body);
   }
 
+  @RequireFeature(FEATURES.financeVendorsPo)
   @Post('vendor-bills/:id/submit')
   @RequirePermissions('finance.vendor_bills.update')
   submitVendorBill(
@@ -311,6 +321,7 @@ export class ExpensesController {
     return this.expenses.submitVendorBill(auth, meta, id);
   }
 
+  @RequireFeature(FEATURES.financeVendorsPo)
   @Post('vendor-bills/:id/approve')
   @RequirePermissions('finance.vendor_bills.approve')
   approveVendorBill(
@@ -321,6 +332,7 @@ export class ExpensesController {
     return this.expenses.approveVendorBill(auth, meta, id);
   }
 
+  @RequireFeature(FEATURES.financeVendorsPo)
   @Post('vendor-bills/:id/payments')
   @RequirePermissions('finance.vendor_bills.update')
   recordVendorBillPayment(
@@ -332,6 +344,7 @@ export class ExpensesController {
     return this.expenses.recordVendorBillPayment(auth, meta, id, body);
   }
 
+  @RequireFeature(FEATURES.financeVendorsPo)
   @Post('vendor-bills/:id/cancel')
   @RequirePermissions('finance.vendor_bills.update')
   cancelVendorBill(

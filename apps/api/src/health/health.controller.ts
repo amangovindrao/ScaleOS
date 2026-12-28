@@ -5,7 +5,9 @@ import type { Response } from 'express';
 import { API_RELEASE } from '../common/constants';
 import { APP_CONFIG, type AppConfig } from '../config/app-config';
 import { DB_CLIENT } from '../database/database.service';
+import { Public } from '../auth/auth.types';
 
+@Public()
 @Controller()
 export class HealthController {
   constructor(

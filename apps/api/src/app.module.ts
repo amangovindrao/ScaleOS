@@ -23,6 +23,8 @@ import { HrModule } from './hr/hr.module';
 import { FinanceModule } from './finance/finance.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AiModule } from './ai/ai.module';
+import { FeatureGuard } from './features/feature.guard';
+import { FeaturesModule } from './features/features.module';
 
 @Module({
   imports: [
@@ -34,6 +36,7 @@ import { AiModule } from './ai/ai.module';
       ],
     }),
     CoreModule,
+    FeaturesModule,
     HealthModule,
     SystemModule,
     AuthModule,
@@ -54,6 +57,7 @@ import { AiModule } from './ai/ai.module';
   ],
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: FeatureGuard },
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
   ],

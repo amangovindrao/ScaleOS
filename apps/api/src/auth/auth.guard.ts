@@ -20,8 +20,11 @@ import {
   type AuthConfig,
 } from './auth-config';
 import {
+  CORE_FEATURE_KEY,
   IS_PUBLIC_KEY,
+  MEMBER_ACCESS_KEY,
   ORGANIZATION_OPTIONAL_KEY,
+  REQUIRED_FEATURES_KEY,
   REQUIRED_PERMISSIONS_KEY,
   REQUIRED_PLATFORM_PERMISSIONS_KEY,
   type AuthContext,
@@ -138,6 +141,28 @@ export class AuthGuard implements CanActivate {
         handler,
         controllerType,
       ]) ?? false;
+    const memberAccess =
+      this.reflector.getAllAndOverride<boolean>(MEMBER_ACCESS_KEY, [handler, controllerType]) ?? false;
+    const requiredFeatures =
+      this.reflector.getAllAndOverride<string[]>(REQUIRED_FEATURES_KEY, [handler, controllerType]) ?? [];
+    const coreFeature =
+      this.reflector.getAllAndOverride<boolean>(CORE_FEATURE_KEY, [handler, controllerType]) ?? false;
+
+    // Deny by default: every route must say who may call it, and workspace routes must say which
+    // feature they belong to. apps/api/test/route-policy.test.ts checks this for every route.
+    const declared =
+      isPublic ||
+      organizationOptional ||
+      memberAccess ||
+      requiredPermissions.length > 0 ||
+      requiredPlatformPermissions.length > 0;
+    if (!declared) {
+      throw new ForbiddenError('This route has no access policy');
+    }
+    const workspaceScoped = memberAccess || requiredPermissions.length > 0;
+    if (workspaceScoped && requiredFeatures.length === 0 && !coreFeature) {
+      throw new ForbiddenError('This route has no feature policy');
+    }
 
     this.enforceSameOrigin(request);
 

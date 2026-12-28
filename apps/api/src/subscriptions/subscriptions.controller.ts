@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
-import { CurrentAuth, CurrentMeta, RequirePermissions, RequirePlatformPermissions } from '../auth/auth.types';
+import { CurrentAuth, CurrentMeta, RequirePermissions, RequirePlatformPermissions, CoreFeature, MemberAccess } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { SubscriptionsService } from './subscriptions.service';
 
@@ -20,6 +20,7 @@ const updateSubscriptionSchema = z.object({
   providerRef: z.string().trim().max(200).nullable().optional(),
 });
 
+@CoreFeature()
 @Controller('organizations/current')
 export class OrganizationSubscriptionController {
   constructor(private readonly subscriptions: SubscriptionsService) {}
@@ -30,6 +31,7 @@ export class OrganizationSubscriptionController {
     return this.subscriptions.getCurrentSubscription(auth);
   }
 
+  @MemberAccess()
   @Get('entitlements')
   async getEntitlements(@CurrentAuth() auth: AuthContext) {
     return this.subscriptions.getCurrentEntitlements(auth);

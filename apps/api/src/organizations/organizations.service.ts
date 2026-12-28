@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { withPlatformAccess, withTenant, type DatabaseClient } from '@scaleon/database';
+import { withPlatformAccess, withTenant, type DatabaseClient, STARTING_PLAN_BY_WORKSPACE_TYPE } from '@scaleon/database';
 import { ORGANIZATION_ROLE_TEMPLATES, expandRoleTemplate } from '@scaleon/permissions';
-import { AppError, NotFoundError, ValidationError } from '@scaleon/shared';
+import { AppError, ConflictError, NotFoundError, ValidationError } from '@scaleon/shared';
 import { AuditService } from '../audit/audit.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { resolvePasswordPolicy, type PasswordPolicy } from '../auth/password-policy';
@@ -20,6 +20,7 @@ const DAY_CODES = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
 export interface CreateOrganizationInput {
+  workspaceType?: 'freelancer' | 'agency';
   name: string;
   description?: string | null;
   businessType?: string | null;
@@ -89,6 +90,7 @@ export interface UpdateSecurityInput {
 
 export interface OrganizationDetailView {
   id: string;
+  workspaceType: 'freelancer' | 'agency';
   name: string;
   slug: string;
   status: string;
@@ -218,6 +220,8 @@ export class OrganizationsService {
     const workingDays = input.workingDays ? assertWorkingDays(input.workingDays) : null;
     const organizationId = randomUUID();
     const now = new Date();
+    const workspaceType =
+      input.workspaceType ?? (input.businessType?.trim().toLowerCase() === 'freelancer' ? 'freelancer' : 'agency');
 
     return withPlatformAccess(this.platform, async (tx) => {
       const baseSlug = slugify(name);
@@ -241,6 +245,7 @@ export class OrganizationsService {
           status: 'active',
           ownerUserId: auth.user.id,
           createdBy: auth.user.id,
+          workspaceType,
         },
       });
       await saveOrganizationProfile(tx, organizationId, {
@@ -252,11 +257,16 @@ export class OrganizationsService {
         contactPhone: input.contactPhone?.trim() || null,
         workingDays,
       });
-      const plan = await tx.plan.findFirst({
-        where: { isActive: true },
-        orderBy: { sortOrder: 'asc' },
-        select: { id: true, trialDays: true },
-      });
+      const plan =
+        (await tx.plan.findFirst({
+          where: { key: STARTING_PLAN_BY_WORKSPACE_TYPE[workspaceType], isActive: true },
+          select: { id: true, trialDays: true },
+        })) ??
+        (await tx.plan.findFirst({
+          where: { isActive: true, audience: { in: [workspaceType, 'any'] } },
+          orderBy: { sortOrder: 'asc' },
+          select: { id: true, trialDays: true },
+        }));
       await tx.organizationSetting.create({
         data: {
           id: organizationId,
@@ -383,6 +393,7 @@ export class OrganizationsService {
       });
       return {
         id: created.id,
+        workspaceType: created.workspaceType,
         name: created.name,
         slug: created.slug,
         status: created.status,
@@ -433,6 +444,53 @@ export class OrganizationsService {
     }));
   }
 
+  /**
+   * Switches the panel. Freelancer -> agency always works and keeps every record. Agency ->
+   * freelancer is refused while more than one internal member is active (plan section 6C).
+   * Entitlements are unchanged: the plan alone decides features.
+   */
+  async changeWorkspaceType(
+    auth: AuthContext,
+    workspaceType: 'freelancer' | 'agency',
+    meta: RequestMeta,
+  ): Promise<OrganizationDetailView> {
+    const organizationId = this.requireOrganization(auth);
+    await withTenant(this.database, organizationId, async (tx) => {
+      const organization = await tx.organization.findUniqueOrThrow({ where: { id: organizationId } });
+      if (organization.workspaceType === workspaceType) return;
+      if (workspaceType === 'freelancer') {
+        const activeInternal = await tx.organizationMembership.count({
+          where: { organizationId, status: 'active', memberType: 'internal', deletedAt: null },
+        });
+        if (activeInternal > 1) {
+          throw new ConflictError(
+            'Remove or deactivate other team members before switching to the solo freelancer panel.',
+          );
+        }
+      }
+      await tx.organization.update({
+        where: { id: organizationId },
+        data: {
+          workspaceType,
+          upgradedFromType: organization.workspaceType,
+          upgradedAt: new Date(),
+        },
+      });
+      await this.audit.record(tx, {
+        organizationId,
+        actorType: 'user',
+        actorUserId: auth.user.id,
+        action: 'organization.workspace_type_changed',
+        resourceType: 'organization',
+        resourceId: organizationId,
+        beforeState: { workspaceType: organization.workspaceType },
+        afterState: { workspaceType },
+        ...metaFields(meta),
+      });
+    });
+    return this.getCurrent(auth);
+  }
+
   async getCurrent(auth: AuthContext): Promise<OrganizationDetailView> {
     const organizationId = this.requireOrganization(auth);
     return withTenant(this.database, organizationId, async (tx) => {
@@ -445,6 +503,7 @@ export class OrganizationsService {
       const settings = await tx.organizationSetting.findUnique({ where: { id: organizationId } });
       return {
         id: organization.id,
+        workspaceType: organization.workspaceType,
         name: organization.name,
         slug: organization.slug,
         status: organization.status,

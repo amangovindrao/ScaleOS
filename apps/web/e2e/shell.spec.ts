@@ -91,6 +91,13 @@ test.describe('agency shell', () => {
     await expect(page.getByRole('button', { name: 'New' })).toHaveCount(0);
   });
 
+  test('menu hides items whose feature the plan turns off', async ({ page }, info) => {
+    await mockApi(page, { mode: 'agency', disabledFeatures: ['governance.departments_teams'] });
+    await page.goto('/dashboard');
+    await openNavIfMobile(page, info.project.name);
+    expect(await navLinkTexts(page)).toEqual(['Home', 'Clients', 'Members', 'Roles & access', 'Settings']);
+  });
+
   test('freelancers who open /dashboard land on Today', async ({ page }) => {
     await mockApi(page, { mode: 'freelancer' });
     await page.goto('/dashboard');

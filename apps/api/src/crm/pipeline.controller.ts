@@ -1,8 +1,9 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta } from '../auth/auth.types';
+import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { PipelineService } from './pipeline.service';
+import { FEATURES } from '@scaleon/types';
 
 const stageSchema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -31,6 +32,7 @@ const pageSchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(200).default(25),
 });
 
+@RequireFeature(FEATURES.crmBasic)
 @Controller('crm/pipeline')
 export class PipelineController {
   constructor(private readonly pipeline: PipelineService) {}

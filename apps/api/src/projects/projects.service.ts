@@ -32,6 +32,8 @@ import {
   projectAccessWhere,
   withDeliveryTenant,
 } from './projects-shared';
+import { FeatureService } from '../features/feature.service';
+import { LIMITS } from '@scaleon/types';
 
 export interface ProjectListQuery {
   status?: ProjectStatus;
@@ -103,6 +105,7 @@ export class ProjectsService {
   constructor(
     @Inject(DB_CLIENT) private readonly db: DatabaseClient,
     private readonly audit: AuditService,
+    private readonly features: FeatureService,
   ) {}
 
   list(auth: AuthContext, query: ProjectListQuery) {
@@ -183,6 +186,8 @@ export class ProjectsService {
 
   async create(auth: AuthContext, meta: RequestMeta | undefined, input: ProjectInput) {
     return withDeliveryTenant(this.db, auth, async (tx, organizationId) => {
+      const activeProjects = await tx.project.count({ where: { organizationId, archivedAt: null } });
+      await this.features.assertWithinLimit(organizationId, LIMITS.activeProjects, activeProjects);
       await ensureProjectStatuses(tx, organizationId);
       const code = await nextProjectCode(tx, organizationId, input.name);
       const created = await tx.project.create({

@@ -11,10 +11,11 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { z } from 'zod';
-import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta } from '../auth/auth.types';
+import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { LeadsService } from './leads.service';
 import { LeadImportService } from './lead-import';
+import { FEATURES } from '@scaleon/types';
 
 const optionalText = (max: number) => z.string().trim().max(max).optional().nullable();
 
@@ -161,6 +162,7 @@ const importSchema = z.object({
   source: z.string().trim().max(40).optional(),
 });
 
+@RequireFeature(FEATURES.crmBasic)
 @Controller('crm/leads')
 export class LeadsController {
   constructor(

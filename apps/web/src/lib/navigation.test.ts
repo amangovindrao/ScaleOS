@@ -6,7 +6,7 @@ import {
   isActivePath,
   type NavContext,
 } from './navigation';
-import { homePathForMode, panelModeFromBusinessType } from './panel';
+import { homePathForMode, panelModeFromBusinessType, panelModeFromOrganization } from './panel';
 
 const everything: NavContext = { can: () => true, isPlatformAdmin: false };
 const only = (...keys: string[]): NavContext => ({
@@ -120,5 +120,28 @@ describe('isActivePath', () => {
     expect(isActivePath('/clients', '/clients')).toBe(true);
     expect(isActivePath('/clients/abc', '/clients')).toBe(true);
     expect(isActivePath('/clientsx', '/clients')).toBe(false);
+  });
+});
+
+describe('features hide menu items', () => {
+  it('drops items whose feature is off, in both panels', () => {
+    const noProjects: NavContext = { ...everything, hasFeature: (key) => key !== 'delivery.projects' };
+    expect(labels(buildNav('freelancer', noProjects))).toEqual(['Today', 'Clients', 'Proposals', 'Money', 'Client Hub']);
+    const noTeams: NavContext = { ...everything, hasFeature: (key) => key !== 'governance.departments_teams' };
+    expect(labels(buildNav('agency', noTeams))).toEqual(['Home', 'Clients', 'Members', 'Roles & access', 'Settings']);
+    expect(buildNewActions('agency', noTeams).map((action) => action.id)).toEqual(['client', 'invite']);
+  });
+
+  it('shows everything while entitlements are unknown', () => {
+    expect(labels(buildNav('freelancer', everything))).toHaveLength(7);
+  });
+});
+
+describe('panelModeFromOrganization', () => {
+  it('prefers workspaceType and falls back to businessType', () => {
+    expect(panelModeFromOrganization({ workspaceType: 'freelancer' })).toBe('freelancer');
+    expect(panelModeFromOrganization({ workspaceType: 'agency', profile: { businessType: 'freelancer' } })).toBe('agency');
+    expect(panelModeFromOrganization({ profile: { businessType: 'freelancer' } })).toBe('freelancer');
+    expect(panelModeFromOrganization(null)).toBe('agency');
   });
 });

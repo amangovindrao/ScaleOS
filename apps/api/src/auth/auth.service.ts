@@ -23,6 +23,8 @@ import {
   validatePasswordStrength,
   type PasswordPolicy,
 } from './password-policy';
+import { FeatureService } from '../features/feature.service';
+import { LIMITS } from '@scaleon/types';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_LOCKOUT_MS = 60 * 60 * 1000;
@@ -174,6 +176,7 @@ export class AuthService {
     @Inject(PLATFORM_DB_CLIENT) private readonly platform: PlatformDatabaseClient,
     private readonly audit: AuditService,
     private readonly email: EmailService,
+    private readonly features: FeatureService,
   ) {}
 
   async register(input: RegisterInput, meta: RequestMeta): Promise<SessionResult> {
@@ -799,6 +802,12 @@ export class AuthService {
           },
         },
       });
+      if (invitation.memberType === 'internal' && existingMembership?.status !== 'active') {
+        const activeInternal = await tx.organizationMembership.count({
+          where: { organizationId: invitation.organizationId, status: 'active', memberType: 'internal', deletedAt: null },
+        });
+        await this.features.assertWithinLimit(invitation.organizationId, LIMITS.seats, activeInternal);
+      }
       if (existingMembership) {
         await tx.organizationMembership.update({
           where: { id: existingMembership.id },

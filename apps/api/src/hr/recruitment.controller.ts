@@ -1,9 +1,10 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { NotFoundError } from '@scaleon/shared';
 import { z } from 'zod';
-import { CurrentAuth, CurrentMeta, Public, RequirePermissions, type AuthContext, type RequestMeta } from '../auth/auth.types';
+import { CurrentAuth, CurrentMeta, Public, RequirePermissions, type AuthContext, type RequestMeta, RequireFeature, SkipFeatureCheck } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { RecruitmentService } from './recruitment.service';
+import { FEATURES } from '@scaleon/types';
 
 const stageEnum = z.enum([
   'application_received',
@@ -131,6 +132,7 @@ const portalApplyBody = z.object({
   consent: z.boolean(),
 });
 
+@RequireFeature(FEATURES.hrFullSuite)
 @Controller('recruitment')
 export class RecruitmentController {
   constructor(private readonly recruitment: RecruitmentService) {}
@@ -292,6 +294,7 @@ export class PublicCareersController {
   constructor(private readonly recruitment: RecruitmentService) {}
 
   @Public()
+  @SkipFeatureCheck()
   @Get(':key/jobs')
   async listJobs(@Param('key') key: string) {
     const result = await this.recruitment.portalListJobs(key);
@@ -300,6 +303,7 @@ export class PublicCareersController {
   }
 
   @Public()
+  @SkipFeatureCheck()
   @Post(':key/jobs/:jobOpeningId/apply')
   async apply(
     @Param('key') key: string,

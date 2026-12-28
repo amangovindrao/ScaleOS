@@ -89,6 +89,13 @@ export class FeatureNotEntitledError extends AppError {
   }
 }
 
+/** A plan limit (seats, clients, projects, storage, AI requests) would be exceeded. */
+export class LimitReachedError extends AppError {
+  constructor(message = 'Your plan limit has been reached. Upgrade or archive something to continue.') {
+    super('LIMIT_REACHED', 403, message);
+  }
+}
+
 export class AiProviderError extends AppError {
   constructor(message = 'The AI assistant is temporarily unavailable. Please try again shortly.') {
     super('AI_PROVIDER_ERROR', 502, message);

@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { getAuthConfig } from '../auth/auth-config';
 import { AuthService } from '../auth/auth.service';
 import type { AuthContext, AuthenticatedRequest, RequestMeta } from '../auth/auth.types';
-import { CurrentAuth, CurrentMeta, Public, RequirePermissions } from '../auth/auth.types';
+import { CurrentAuth, CurrentMeta, Public, RequirePermissions, CoreFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { MembersService } from './members.service';
 
@@ -58,6 +58,7 @@ const acceptInvitationSchema = z.object({
   password: z.string().min(1).max(128).optional(),
 });
 
+@CoreFeature()
 @Controller('organizations/current')
 export class MembersController {
   constructor(private readonly membersService: MembersService) {}

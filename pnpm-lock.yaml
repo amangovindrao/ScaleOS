@@ -181,6 +181,9 @@ importers:
       '@scaleon/permissions':
         specifier: workspace:*
         version: link:../packages/permissions
+      '@scaleon/types':
+        specifier: workspace:*
+        version: link:../packages/types
       dotenv:
         specifier: ^18.0.0
         version: 18.0.10

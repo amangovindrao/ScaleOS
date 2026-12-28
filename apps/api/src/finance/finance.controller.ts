@@ -1,10 +1,11 @@
 import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { z } from 'zod';
-import { CurrentAuth, CurrentMeta, Public, RequirePermissions, type AuthContext, type RequestMeta } from '../auth/auth.types';
+import { CurrentAuth, CurrentMeta, Public, RequirePermissions, type AuthContext, type RequestMeta, RequireFeature, SkipFeatureCheck } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { BillingService } from './billing.service';
 import { FinanceReportsService } from './reports.service';
 import { GatewaysService } from './gateways.service';
+import { FEATURES } from '@scaleon/types';
 
 const lineSchema = z.object({
   serviceId: z.string().uuid().optional().nullable(),
@@ -161,6 +162,7 @@ const gatewayUpdateSchema = z.object({
   isEnabled: z.boolean().optional(),
 });
 
+@RequireFeature(FEATURES.financeInvoicing)
 @Controller('finance')
 export class FinanceController {
   constructor(
@@ -547,6 +549,7 @@ export class FinanceController {
   }
 
   @Public()
+  @SkipFeatureCheck()
   @Post('webhooks/:connectionId')
   processWebhook(
     @Param('connectionId') connectionId: string,

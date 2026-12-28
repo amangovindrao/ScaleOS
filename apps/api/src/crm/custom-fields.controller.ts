@@ -1,8 +1,9 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta } from '../auth/auth.types';
+import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { CustomFieldsService } from './custom-fields.service';
+import { FEATURES } from '@scaleon/types';
 
 const fieldTypes = z.enum(['text', 'textarea', 'number', 'date', 'boolean', 'select', 'multi_select', 'email', 'phone', 'url']);
 
@@ -17,6 +18,7 @@ const fieldSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
+@RequireFeature(FEATURES.crmBasic)
 @Controller('crm/custom-fields')
 export class CustomFieldsController {
   constructor(private readonly customFields: CustomFieldsService) {}

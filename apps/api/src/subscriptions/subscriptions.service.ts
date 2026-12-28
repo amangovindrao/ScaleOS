@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { withPlatformAccess, withTenant, type DatabaseClient, type TenantTransaction } from '@scaleon/database';
 import { ForbiddenError, NotFoundError, ValidationError } from '@scaleon/shared';
 import { AuditService } from '../audit/audit.service';
+import { FeatureService } from '../features/feature.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { DB_CLIENT, PLATFORM_DB_CLIENT, type PlatformDatabaseClient } from '../database/database.service';
 
@@ -27,6 +28,7 @@ export class SubscriptionsService {
     @Inject(DB_CLIENT) private readonly db: DatabaseClient,
     @Inject(PLATFORM_DB_CLIENT) private readonly platform: PlatformDatabaseClient,
     private readonly audit: AuditService,
+    private readonly features: FeatureService,
   ) {}
 
   private async loadSubscription(tx: TenantTransaction, organizationId: string) {
@@ -108,12 +110,26 @@ export class SubscriptionsService {
   }
 
   async getCurrentEntitlements(auth: AuthContext): Promise<{ entitlements: EntitlementView[] }> {
+    // Same decision the API enforces (FeatureService), so the UI hides exactly what is blocked.
     const organizationId = organizationOf(auth);
-    return withTenant(this.db, organizationId, async (tx) => {
-      const subscription = await this.loadSubscription(tx, organizationId);
-      const active = subscription && ['active', 'trialing'].includes(subscription.status) ? subscription.planId : null;
-      return { entitlements: await this.loadEntitlements(tx, organizationId, active) };
-    });
+    const [resolved, catalog] = await Promise.all([
+      this.features.resolveAll(organizationId),
+      withTenant(this.db, organizationId, (tx) => tx.feature.findMany({ select: { key: true, name: true, category: true } })),
+    ]);
+    const entitlements: EntitlementView[] = catalog
+      .map((feature) => {
+        const decision = resolved.get(feature.key);
+        return {
+          key: feature.key,
+          name: feature.name,
+          category: feature.category,
+          enabled: decision?.enabled ?? false,
+          limitValue: decision?.limit ?? null,
+          source: decision?.source ?? 'default',
+        };
+      })
+      .sort((a, b) => a.key.localeCompare(b.key));
+    return { entitlements };
   }
 
   async listPlans() {

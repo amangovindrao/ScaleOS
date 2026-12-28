@@ -139,6 +139,10 @@ model Feature {
   description    String?
   category       String   @db.VarChar(60)
   defaultEnabled Boolean  @default(false) @map("default_enabled")
+  kind               String    @default("flag") @db.VarChar(20)
+  globalEnabled      Boolean   @default(true) @map("global_enabled")
+  globalChangedAt    DateTime? @map("global_changed_at") @db.Timestamptz(6)
+  globalChangeReason String?   @map("global_change_reason") @db.VarChar(300)
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -158,6 +162,7 @@ model Plan {
   isActive     Boolean  @default(true) @map("is_active")
   trialDays    Int      @default(14) @map("trial_days")
   sortOrder    Int      @default(0) @map("sort_order")
+  audience     String   @default("any") @db.VarChar(20)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

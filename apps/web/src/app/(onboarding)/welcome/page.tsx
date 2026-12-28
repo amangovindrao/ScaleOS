@@ -17,7 +17,7 @@ import {
   timeZoneOptions,
   type RoleOption,
 } from '@/lib/onboarding';
-import { businessTypeForMode, homePathForMode, type PanelMode } from '@/lib/panel';
+import { homePathForMode, type PanelMode } from '@/lib/panel';
 
 type Step = 'type' | 'details' | 'invite';
 
@@ -156,7 +156,7 @@ export default function WelcomePage() {
         method: 'POST',
         body: {
           name: name.trim(),
-          businessType: businessTypeForMode(mode),
+          workspaceType: mode,
           currency,
           timezone: timeZone,
         },

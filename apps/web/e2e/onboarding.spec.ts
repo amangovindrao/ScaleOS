@@ -47,7 +47,7 @@ test.describe('onboarding', () => {
     );
     expect(created?.body).toEqual({
       name: 'Asha Kapoor Design',
-      businessType: 'freelancer',
+      workspaceType: 'freelancer',
       currency: 'INR',
       timezone: 'Asia/Kolkata',
     });
@@ -68,7 +68,7 @@ test.describe('onboarding', () => {
     const created = log.requests.find(
       (request) => request.method === 'POST' && request.path === '/organizations',
     );
-    expect((created?.body as { businessType: string }).businessType).toBe('agency');
+    expect((created?.body as { workspaceType: string }).workspaceType).toBe('agency');
     const invite = log.requests.find(
       (request) => request.path === '/organizations/current/invitations',
     );

@@ -1,8 +1,9 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta } from '../auth/auth.types';
+import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { ProjectsService } from './projects.service';
+import { FEATURES } from '@scaleon/types';
 
 const projectStatusEnum = z.enum([
   'planning',
@@ -132,6 +133,7 @@ const memberBody = z.object({
   role: z.enum(['manager', 'lead', 'member', 'viewer', 'client']).optional(),
 });
 
+@RequireFeature(FEATURES.deliveryProjects)
 @Controller('projects')
 export class ProjectsController {
   constructor(private readonly projects: ProjectsService) {}

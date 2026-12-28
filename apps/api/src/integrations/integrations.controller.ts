@@ -1,9 +1,10 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
-import { CurrentAuth, CurrentMeta, RequirePermissions } from '../auth/auth.types';
+import { CurrentAuth, CurrentMeta, RequirePermissions, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { IntegrationsService } from './integrations.service';
+import { FEATURES } from '@scaleon/types';
 
 const createSchema = z.object({
   providerKey: z
@@ -23,6 +24,7 @@ const updateSchema = z.object({
   scopes: z.array(z.string().trim().max(80)).max(50).optional(),
 });
 
+@RequireFeature(FEATURES.integrationsConnectors)
 @Controller('organizations/current/integrations')
 export class IntegrationsController {
   constructor(private readonly integrations: IntegrationsService) {}

@@ -9,10 +9,11 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
-import { CurrentAuth, CurrentMeta, OrganizationOptional } from '../auth/auth.types';
+import { CurrentAuth, CurrentMeta, OrganizationOptional, CoreFeature, MemberAccess, RequireFeature } from '../auth/auth.types';
 import { RequirePermissions } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { OrganizationsService } from './organizations.service';
+import { FEATURES } from '@scaleon/types';
 
 const workingDaysSchema = z.array(z.enum(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']));
 
@@ -23,6 +24,7 @@ const optionalText = (max: number) => z.string().trim().max(max).optional().null
 
 const createOrganizationSchema = z.object({
   name: z.string().trim().min(2, 'Organization name is required').max(200),
+  workspaceType: z.enum(['freelancer', 'agency']).optional(),
   description: optionalText(2000),
   businessType: optionalText(80),
   website: optionalText(300),
@@ -120,6 +122,7 @@ const auditQuerySchema = z.object({
     .optional(),
 });
 
+@CoreFeature()
 @Controller('organizations')
 export class OrganizationsController {
   constructor(private readonly organizationsService: OrganizationsService) {}
@@ -143,9 +146,22 @@ export class OrganizationsController {
     return { organization };
   }
 
+  @MemberAccess()
   @Get('current')
   async current(@CurrentAuth() auth: AuthContext) {
     const organization = await this.organizationsService.getCurrent(auth);
+    return { organization };
+  }
+
+  @RequirePermissions('platform.organization.manage')
+  @Post('current/workspace-type')
+  async changeWorkspaceType(
+    @CurrentAuth() auth: AuthContext,
+    @CurrentMeta() meta: RequestMeta,
+    @Body(new ZodValidationPipe(z.object({ workspaceType: z.enum(['freelancer', 'agency']) })))
+    body: { workspaceType: 'freelancer' | 'agency' },
+  ) {
+    const organization = await this.organizationsService.changeWorkspaceType(auth, body.workspaceType, meta);
     return { organization };
   }
 
@@ -161,6 +177,7 @@ export class OrganizationsController {
     return { organization };
   }
 
+  @MemberAccess()
   @Get('current/dashboard')
   async dashboard(@CurrentAuth() auth: AuthContext) {
     return this.organizationsService.getDashboard(auth);
@@ -195,6 +212,7 @@ export class OrganizationsController {
   }
 
   @RequirePermissions('platform.audit.read')
+  @RequireFeature(FEATURES.governanceAuditViewer)
   @Get('current/audit-logs')
   async auditLogs(
     @CurrentAuth() auth: AuthContext,
@@ -205,6 +223,7 @@ export class OrganizationsController {
   }
 
   @RequirePermissions('platform.audit.read')
+  @RequireFeature(FEATURES.governanceAuditViewer)
   @Get('current/security-logs')
   async securityLogs(
     @CurrentAuth() auth: AuthContext,
@@ -214,6 +233,7 @@ export class OrganizationsController {
     return this.organizationsService.listAuditLogs(auth, { ...query, securityOnly: true });
   }
 
+  @MemberAccess()
   @Get('current/:id')
   async byId(@CurrentAuth() auth: AuthContext, @Param('id') id: string) {
     const current = await this.organizationsService.getCurrent(auth);

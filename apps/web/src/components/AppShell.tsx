@@ -104,7 +104,10 @@ function PanelShell({ children }: { children: ReactNode }) {
   const drawerOpen = drawerFor === pathname;
   const [searchOpen, setSearchOpen] = useState(false);
 
-  const ctx = useMemo<NavContext>(() => ({ can, isPlatformAdmin }), [can, isPlatformAdmin]);
+  const ctx = useMemo<NavContext>(
+    () => ({ can, isPlatformAdmin, hasFeature: workspace.hasFeature }),
+    [can, isPlatformAdmin, workspace.hasFeature],
+  );
   const groups = useMemo(() => buildNav(workspace.mode, ctx), [workspace.mode, ctx]);
   const accountLinks = useMemo(() => buildAccountLinks(workspace.mode, ctx), [workspace.mode, ctx]);
   const actions = useMemo(() => buildNewActions(workspace.mode, ctx), [workspace.mode, ctx]);

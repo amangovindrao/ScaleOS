@@ -49,6 +49,33 @@ export interface AuthenticatedRequest extends Request {
 
 export const Public = (): MethodDecorator & ClassDecorator => SetMetadata(IS_PUBLIC_KEY, true);
 
+export const MEMBER_ACCESS_KEY = 'scaleon:memberAccess';
+export const REQUIRED_FEATURES_KEY = 'scaleon:features';
+export const CORE_FEATURE_KEY = 'scaleon:coreFeature';
+
+/**
+ * Any active member of the current workspace may call this route (no specific permission).
+ * Deny by default: a route needs exactly one access decorator (Public, OrganizationOptional,
+ * MemberAccess, RequirePermissions or RequirePlatformPermissions) or the guard refuses it.
+ */
+export const MemberAccess = (): MethodDecorator & ClassDecorator => SetMetadata(MEMBER_ACCESS_KEY, true);
+
+/**
+ * The workspace must have every listed feature enabled (global switch, workspace override, plan).
+ * Workspace routes must declare RequireFeature or CoreFeature.
+ */
+export const RequireFeature = (...features: string[]): MethodDecorator & ClassDecorator =>
+  SetMetadata(REQUIRED_FEATURES_KEY, features);
+
+/** Part of every workspace on every plan (login, members, settings, plan information). */
+export const CoreFeature = (): MethodDecorator & ClassDecorator => SetMetadata(CORE_FEATURE_KEY, true);
+
+/**
+ * For public routes inside a feature-gated controller that find their own workspace (payment
+ * webhooks, the public career portal). The service checks the feature after resolving the workspace.
+ */
+export const SkipFeatureCheck = (): MethodDecorator & ClassDecorator => SetMetadata(REQUIRED_FEATURES_KEY, []);
+
 export const OrganizationOptional = (): MethodDecorator & ClassDecorator =>
   SetMetadata(ORGANIZATION_OPTIONAL_KEY, true);
 

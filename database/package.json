@@ -23,6 +23,7 @@
     "@prisma/adapter-pg": "^7.0.0",
     "@prisma/client": "^7.0.0",
     "@scaleon/permissions": "workspace:*",
+    "@scaleon/types": "workspace:*",
     "dotenv": "^18.0.0",
     "pg": "^8.16.0"
   },

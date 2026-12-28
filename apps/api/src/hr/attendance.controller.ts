@@ -1,8 +1,9 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta } from '../auth/auth.types';
+import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AttendanceLeaveService } from './attendance-leave.service';
+import { FEATURES } from '@scaleon/types';
 
 const pageQuery = {
   page: z.coerce.number().int().min(1).default(1),
@@ -75,6 +76,7 @@ const decideLeaveBody = z.object({
   reason: z.string().max(2000).optional().nullable(),
 });
 
+@RequireFeature(FEATURES.hrFullSuite)
 @Controller('attendance')
 export class AttendanceController {
   constructor(private readonly attendance: AttendanceLeaveService) {}
@@ -207,6 +209,7 @@ export class AttendanceController {
   }
 }
 
+@RequireFeature(FEATURES.hrFullSuite)
 @Controller('leave')
 export class LeaveController {
   constructor(private readonly attendance: AttendanceLeaveService) {}

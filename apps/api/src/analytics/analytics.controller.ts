@@ -1,8 +1,9 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { CurrentAuth, RequirePermissions, type AuthContext } from '../auth/auth.types';
+import { CurrentAuth, RequirePermissions, type AuthContext, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AnalyticsService } from './analytics.service';
+import { FEATURES } from '@scaleon/types';
 
 const periodSchema = z.object({
   preset: z.enum(['today', '7d', '30d', 'month', 'quarter', 'year', 'custom']).optional(),
@@ -10,6 +11,7 @@ const periodSchema = z.object({
   to: z.string().trim().optional(),
 });
 
+@RequireFeature(FEATURES.analyticsDashboards)
 @Controller('analytics')
 export class AnalyticsController {
   constructor(private readonly analytics: AnalyticsService) {}

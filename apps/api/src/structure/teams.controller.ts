@@ -1,9 +1,10 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
-import { CurrentAuth, CurrentMeta, RequirePermissions } from '../auth/auth.types';
+import { CurrentAuth, CurrentMeta, RequirePermissions, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { StructureService } from './structure.service';
+import { FEATURES } from '@scaleon/types';
 
 const listTeamsSchema = z.object({
   q: z.string().trim().max(120).optional(),
@@ -33,6 +34,7 @@ const updateTeamSchema = z.object({
 });
 const membersSchema = z.object({ userIds: z.array(z.string().uuid()).max(500) });
 
+@RequireFeature(FEATURES.governanceDepartmentsTeams)
 @Controller('teams')
 export class TeamsController {
   constructor(private readonly structure: StructureService) {}

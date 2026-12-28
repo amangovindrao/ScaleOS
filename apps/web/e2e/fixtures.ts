@@ -37,6 +37,8 @@ export interface Scenario {
   failOrganizationLoad?: boolean;
   failInvite?: boolean;
   failDashboard?: boolean;
+  /** Feature keys the mocked entitlements endpoint reports as off. */
+  disabledFeatures?: string[];
 }
 
 export interface ApiLog {
@@ -48,6 +50,7 @@ const ORG_ID = '7d1c7e2a-1111-4c1b-9d0a-5f3a2b1c0d01';
 function organizationDetail(name: string, businessType: string | null) {
   return {
     id: ORG_ID,
+    workspaceType: businessType === 'freelancer' ? 'freelancer' : 'agency',
     name,
     slug: 'asha-studio',
     status: 'active',
@@ -171,10 +174,10 @@ export async function mockApi(page: Page, scenario: Scenario): Promise<ApiLog> {
     }
 
     if (method === 'POST' && path === '/organizations') {
-      const input = body as { name: string; businessType: Mode };
-      state.mode = input.businessType;
+      const input = body as { name: string; workspaceType: Mode };
+      state.mode = input.workspaceType;
       state.orgName = input.name;
-      return json(route, 201, organizationDetail(input.name, input.businessType));
+      return json(route, 201, organizationDetail(input.name, input.workspaceType));
     }
 
     if (method === 'GET' && path === '/organizations/current/dashboard') {
@@ -231,6 +234,14 @@ export async function mockApi(page: Page, scenario: Scenario): Promise<ApiLog> {
           trialEndsAt: new Date(Date.now() + 10 * 86_400_000).toISOString(),
           currentPeriodEnd: null,
         },
+      });
+    }
+
+    if (method === 'GET' && path === '/organizations/current/entitlements') {
+      const off = new Set(scenario.disabledFeatures ?? []);
+      const keys = ['crm.basic', 'sales.proposals_contracts', 'delivery.projects', 'finance.invoicing', 'portal.client_hub', 'governance.departments_teams'];
+      return json(route, 200, {
+        entitlements: keys.map((key) => ({ key, name: key, category: 'test', enabled: !off.has(key), limitValue: null, source: 'plan' })),
       });
     }
 

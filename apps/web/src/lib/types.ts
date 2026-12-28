@@ -50,6 +50,7 @@ export interface OrganizationProfile {
 
 export interface OrganizationDetail {
   id: string;
+  workspaceType?: 'freelancer' | 'agency';
   name: string;
   slug: string;
   status: string;

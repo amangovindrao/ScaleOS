@@ -1,9 +1,10 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta } from '../auth/auth.types';
+import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { TimeService } from './time.service';
 import { WorkflowsService } from './workflows.service';
+import { FEATURES } from '@scaleon/types';
 
 const timeStatusEnum = z.enum(['draft', 'submitted', 'approved', 'rejected']);
 
@@ -39,6 +40,7 @@ const timerStopBody = z.object({ breakMinutes: z.number().int().min(0).max(720).
 const summaryQuery = z.object({ from: z.string().optional(), to: z.string().optional() });
 const rejectBody = z.object({ reason: z.string().trim().min(1).max(2000) });
 
+@RequireFeature(FEATURES.deliveryProjects)
 @Controller('time-entries')
 export class TimeController {
   constructor(private readonly time: TimeService) {}
@@ -121,6 +123,7 @@ const ruleBody = z.object({
 const toggleBody = z.object({ isActive: z.boolean() });
 const processBody = z.object({ limit: z.number().int().min(1).max(100).default(25) });
 
+@RequireFeature(FEATURES.automationWorkflows)
 @Controller('automation')
 export class WorkflowsController {
   constructor(private readonly workflows: WorkflowsService) {}

@@ -14,6 +14,8 @@ import { generateToken, hashToken } from '../auth/crypto';
 import { EmailService, type EmailDeliveryResult } from '../auth/email.service';
 import { markInvitationRevoked, touchInvitationSent } from '../common/sql-extensions';
 import { DB_CLIENT, PLATFORM_DB_CLIENT, type PlatformDatabaseClient } from '../database/database.service';
+import { FeatureService } from '../features/feature.service';
+import { LIMITS } from '@scaleon/types';
 
 export interface MemberRoleView {
   id: string;
@@ -122,6 +124,7 @@ export class MembersService {
     @Inject(PLATFORM_DB_CLIENT) private readonly platform: PlatformDatabaseClient,
     private readonly audit: AuditService,
     private readonly email: EmailService,
+    private readonly features: FeatureService,
   ) {}
 
   async listMembers(auth: AuthContext, query: MemberListQuery) {
@@ -224,6 +227,16 @@ export class MembersService {
     devInvitationUrl?: string;
   }> {
     const organizationId = requireOrganization(auth);
+    const seatsInUse = await withTenant(this.database, organizationId, async (tx) => {
+      const [active, pending] = await Promise.all([
+        tx.organizationMembership.count({ where: { organizationId, status: 'active', memberType: 'internal', deletedAt: null } }),
+        tx.organizationInvitation.count({
+          where: { organizationId, status: 'pending', memberType: 'internal', expiresAt: { gt: new Date() } },
+        }),
+      ]);
+      return active + pending;
+    });
+    await this.features.assertWithinLimit(organizationId, LIMITS.seats, seatsInUse);
     const email = normalizeEmail(input.email);
     const config = getAuthConfig();
     const token = generateToken();

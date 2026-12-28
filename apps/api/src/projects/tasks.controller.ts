@@ -1,8 +1,9 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta } from '../auth/auth.types';
+import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { TasksService } from './tasks.service';
+import { FEATURES } from '@scaleon/types';
 
 const taskStatusEnum = z.enum([
   'backlog',
@@ -95,6 +96,7 @@ const reviewDecisionBody = z.object({
   comments: z.string().max(10000).optional().nullable(),
 });
 
+@RequireFeature(FEATURES.deliveryProjects)
 @Controller('tasks')
 export class TasksController {
   constructor(private readonly tasks: TasksService) {}

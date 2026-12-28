@@ -6,6 +6,8 @@ import {
   type RoleTemplate,
 } from '@scaleon/permissions';
 import type { DatabaseClient } from './client';
+import { FEATURE_CATALOG } from '@scaleon/types';
+import { PLAN_CATALOG } from './plan-catalog';
 import { SystemCatalog, type FeatureSeed } from './system-catalog';
 import { asPlatformClient, withPlatformAccess, type TenantTransaction } from './tenant';
 
@@ -100,63 +102,69 @@ async function seedPlatformRole(
   return desiredIds.length;
 }
 
+/**
+ * Creates catalogue features and plans that are missing. Never overwrites a plan's feature settings
+ * or a feature's global switch, because the Owner Console manages those after the first seed.
+ */
 async function seedFeaturesAndPlan(
   tx: TenantTransaction,
   features: readonly FeatureSeed[],
 ): Promise<{ features: number; plans: number }> {
   const featureIdByKey = new Map<string, string>();
-  for (const feature of features) {
-    const data = {
+  const catalog: Array<FeatureSeed & { kind: 'flag' | 'limit' }> = [
+    ...features.map((feature) => ({ ...feature, kind: 'flag' as const })),
+    ...FEATURE_CATALOG.map((feature) => ({
+      key: feature.key,
       name: feature.name,
       description: feature.description,
       category: feature.category,
-      defaultEnabled: feature.defaultEnabled,
-    };
+      defaultEnabled: false,
+      kind: feature.kind,
+    })),
+  ];
+  for (const feature of catalog) {
+    const data = { name: feature.name, description: feature.description, category: feature.category, kind: feature.kind };
     const row = await tx.feature.upsert({
       where: { key: feature.key },
-      create: { key: feature.key, ...data },
+      create: { key: feature.key, ...data, defaultEnabled: feature.defaultEnabled },
       update: data,
       select: { id: true, key: true },
     });
     featureIdByKey.set(row.key, row.id);
   }
 
-  const planSeed = SystemCatalog.defaultPlan;
-  const planData = {
-    name: planSeed.name,
-    description: planSeed.description,
-    priceMonthly: planSeed.priceMonthly,
-    currency: planSeed.currency,
-    trialDays: planSeed.trialDays,
-    sortOrder: planSeed.sortOrder,
-    isActive: true,
-  };
-  const plan = await tx.plan.upsert({
-    where: { key: planSeed.key },
-    create: { key: planSeed.key, ...planData },
-    update: planData,
-    select: { id: true },
-  });
-
-  await tx.planFeature.deleteMany({ where: { planId: plan.id } });
-  for (const planFeature of planSeed.features) {
-    const featureId = featureIdByKey.get(planFeature.key);
-    if (!featureId) {
-      throw new Error(`Default plan references unknown feature: ${planFeature.key}`);
-    }
-    await tx.planFeature.create({
-      data: {
-        planId: plan.id,
-        featureId,
-        enabled: planFeature.enabled,
-        limitValue: planFeature.limitValue,
+  for (const planSeed of PLAN_CATALOG) {
+    const plan = await tx.plan.upsert({
+      where: { key: planSeed.key },
+      create: {
+        key: planSeed.key,
+        name: planSeed.name,
+        description: planSeed.description,
+        priceMonthly: planSeed.priceMonthly,
+        currency: planSeed.currency,
+        trialDays: planSeed.trialDays,
+        sortOrder: planSeed.sortOrder,
+        audience: planSeed.audience,
+        isActive: planSeed.isActive,
       },
+      update: { name: planSeed.name, description: planSeed.description, audience: planSeed.audience, isActive: planSeed.isActive },
+      select: { id: true },
     });
+    const existing = new Set(
+      (await tx.planFeature.findMany({ where: { planId: plan.id }, select: { featureId: true } })).map((row) => row.featureId),
+    );
+    for (const planFeature of planSeed.features) {
+      const featureId = featureIdByKey.get(planFeature.key);
+      if (!featureId) throw new Error(`Plan ${planSeed.key} references unknown feature: ${planFeature.key}`);
+      if (existing.has(featureId)) continue;
+      await tx.planFeature.create({
+        data: { planId: plan.id, featureId, enabled: planFeature.enabled, limitValue: planFeature.limitValue },
+      });
+    }
   }
 
-  return { features: featureIdByKey.size, plans: 1 };
+  return { features: featureIdByKey.size, plans: PLAN_CATALOG.length };
 }
-
 async function seedPlatformSettings(tx: TenantTransaction): Promise<number> {
   for (const setting of SystemCatalog.platformSettings) {
     await tx.platformSetting.upsert({

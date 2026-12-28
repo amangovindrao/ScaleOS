@@ -1,10 +1,11 @@
 import { Body, Controller, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta } from '../auth/auth.types';
+import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { EmployeesService } from './employees.service';
 import { InternsService } from './interns.service';
 import { PerformanceService } from './performance.service';
+import { FEATURES } from '@scaleon/types';
 
 const pageQuery = {
   page: z.coerce.number().int().min(1).default(1),
@@ -220,6 +221,7 @@ const reviewListQuery = z.object({
   ...pageQuery,
 });
 
+@RequireFeature(FEATURES.hrFullSuite)
 @Controller('hr')
 export class HrController {
   constructor(

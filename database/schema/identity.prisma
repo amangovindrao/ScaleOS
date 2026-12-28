@@ -148,6 +148,9 @@ model Organization {
   createdBy    String?            @map("created_by") @db.Uuid
   description  String?
   businessType String?            @map("business_type") @db.VarChar(80)
+  workspaceType    WorkspaceType  @default(agency) @map("workspace_type")
+  upgradedFromType WorkspaceType? @map("upgraded_from_type")
+  upgradedAt       DateTime?      @map("upgraded_at") @db.Timestamptz(6)
   website      String?            @db.VarChar(300)
   contactEmail String?            @map("contact_email") @db.VarChar(320)
   contactPhone String?            @map("contact_phone") @db.VarChar(32)
@@ -328,4 +331,11 @@ model OrganizationInvitation {
 
   @@index([organizationId, status])
   @@map("organization_invitations")
+}
+
+enum WorkspaceType {
+  freelancer
+  agency
+
+  @@map("workspace_type")
 }

@@ -11,6 +11,8 @@ export interface NavItem {
   /** Screen not built yet: shown with a "Soon" tag in the freelancer menu, never in the agency menu. */
   soon?: boolean;
   platformOnly?: boolean;
+  /** Hidden when this feature is off for the workspace (the API blocks it too). */
+  feature?: string;
   /** Extra words that help global search find this page. */
   keywords?: string[];
 }
@@ -25,6 +27,7 @@ export interface NavGroup {
 export interface NavContext {
   can: (permission: string) => boolean;
   isPlatformAdmin: boolean;
+  hasFeature?: (key: string) => boolean;
 }
 
 const FREELANCER_NAV: NavGroup[] = [
@@ -45,6 +48,7 @@ const FREELANCER_NAV: NavGroup[] = [
         label: 'Clients',
         icon: 'clients',
         permission: 'crm.companies.read',
+        feature: 'crm.basic',
         keywords: ['customers', 'companies'],
       },
       {
@@ -53,6 +57,7 @@ const FREELANCER_NAV: NavGroup[] = [
         label: 'Proposals',
         icon: 'proposals',
         permission: 'crm.quotations.read',
+        feature: 'sales.proposals_contracts',
         soon: true,
         keywords: ['quotes', 'estimates'],
       },
@@ -62,6 +67,7 @@ const FREELANCER_NAV: NavGroup[] = [
         label: 'Projects',
         icon: 'projects',
         permission: 'delivery.projects.read',
+        feature: 'delivery.projects',
         soon: true,
         keywords: ['work', 'tasks'],
       },
@@ -71,6 +77,7 @@ const FREELANCER_NAV: NavGroup[] = [
         label: 'Time',
         icon: 'time',
         permission: 'delivery.time.read',
+        feature: 'delivery.projects',
         soon: true,
         keywords: ['hours', 'timer', 'timesheet'],
       },
@@ -80,6 +87,7 @@ const FREELANCER_NAV: NavGroup[] = [
         label: 'Money',
         icon: 'money',
         permission: 'finance.invoices.read',
+        feature: 'finance.invoicing',
         soon: true,
         keywords: ['invoices', 'payments', 'billing'],
       },
@@ -89,6 +97,7 @@ const FREELANCER_NAV: NavGroup[] = [
         label: 'Client Hub',
         icon: 'hub',
         permission: 'portal.accounts.read',
+        feature: 'portal.client_hub',
         soon: true,
         keywords: ['portal', 'share'],
       },
@@ -120,6 +129,7 @@ const AGENCY_NAV: NavGroup[] = [
         label: 'Clients',
         icon: 'clients',
         permission: 'crm.companies.read',
+        feature: 'crm.basic',
         keywords: ['customers', 'companies'],
       },
     ],
@@ -142,6 +152,7 @@ const AGENCY_NAV: NavGroup[] = [
         label: 'Departments',
         icon: 'departments',
         permission: 'platform.departments.read',
+        feature: 'governance.departments_teams',
       },
       {
         id: 'teams',
@@ -149,6 +160,7 @@ const AGENCY_NAV: NavGroup[] = [
         label: 'Teams',
         icon: 'teams',
         permission: 'platform.teams.read',
+        feature: 'governance.departments_teams',
       },
       {
         id: 'roles',
@@ -194,6 +206,7 @@ function allowed(item: NavItem, mode: PanelMode, ctx: NavContext): boolean {
   if (item.platformOnly && !ctx.isPlatformAdmin) return false;
   if (item.permission && !ctx.can(item.permission)) return false;
   if (mode === 'agency' && item.soon) return false;
+  if (item.feature && ctx.hasFeature && !ctx.hasFeature(item.feature)) return false;
   return true;
 }
 
@@ -239,6 +252,7 @@ export interface NewAction {
   href?: string;
   permission?: string;
   soon?: boolean;
+  feature?: string;
 }
 
 const FREELANCER_NEW: NewAction[] = [
@@ -249,6 +263,7 @@ const FREELANCER_NEW: NewAction[] = [
     icon: 'clients',
     href: '/clients/new',
     permission: 'crm.companies.create',
+    feature: 'crm.basic',
   },
   {
     id: 'proposal',
@@ -256,6 +271,7 @@ const FREELANCER_NEW: NewAction[] = [
     description: 'Send a price for new work',
     icon: 'proposals',
     permission: 'crm.quotations.create',
+    feature: 'sales.proposals_contracts',
     soon: true,
   },
   {
@@ -264,6 +280,7 @@ const FREELANCER_NEW: NewAction[] = [
     description: 'Ask a client to pay',
     icon: 'money',
     permission: 'finance.invoices.create',
+    feature: 'finance.invoicing',
     soon: true,
   },
   {
@@ -272,6 +289,7 @@ const FREELANCER_NEW: NewAction[] = [
     description: 'Log hours you worked',
     icon: 'time',
     permission: 'delivery.time.create',
+    feature: 'delivery.projects',
     soon: true,
   },
 ];
@@ -284,6 +302,7 @@ const AGENCY_NEW: NewAction[] = [
     icon: 'clients',
     href: '/clients/new',
     permission: 'crm.companies.create',
+    feature: 'crm.basic',
   },
   {
     id: 'invite',
@@ -300,6 +319,7 @@ const AGENCY_NEW: NewAction[] = [
     icon: 'departments',
     href: '/departments',
     permission: 'platform.departments.create',
+    feature: 'governance.departments_teams',
   },
   {
     id: 'team',
@@ -308,6 +328,7 @@ const AGENCY_NEW: NewAction[] = [
     icon: 'teams',
     href: '/teams',
     permission: 'platform.teams.create',
+    feature: 'governance.departments_teams',
   },
 ];
 
@@ -317,6 +338,7 @@ export function buildNewActions(mode: PanelMode, ctx: NavContext): NewAction[] {
   return source.filter((action) => {
     if (action.permission && !ctx.can(action.permission)) return false;
     if (mode === 'agency' && action.soon) return false;
+    if (action.feature && ctx.hasFeature && !ctx.hasFeature(action.feature)) return false;
     return true;
   });
 }

@@ -7,7 +7,7 @@ import { api, buildQuery, describeError } from '@/lib/api';
 import type { AuditEventView, OrganizationDetail, Paginated } from '@/lib/types';
 import { useSession } from '@/components/SessionProvider';
 import { useWorkspace } from '@/components/WorkspaceProvider';
-import { businessTypeForMode, panelModeFromBusinessType } from '@/lib/panel';
+import { panelModeFromOrganization, type PanelMode } from '@/lib/panel';
 import {
   ConfirmDialog,
   EmptyState,
@@ -63,6 +63,7 @@ function SettingsView() {
   const searchParams = useSearchParams();
   const { can, me } = useSession();
   const workspace = useWorkspace();
+  const [workspaceType, setWorkspaceType] = useState<PanelMode>('agency');
   const initialTab = (searchParams.get('tab') as Tab | null) ?? 'general';
   const [tab, setTab] = useState<Tab>(TABS.some((item) => item.id === initialTab) ? initialTab : 'general');
 
@@ -79,7 +80,7 @@ function SettingsView() {
   const [general, setGeneral] = useState({
     name: '',
     description: '',
-    businessType: 'agency',
+    businessType: '',
     website: '',
     contactEmail: '',
     contactPhone: '',
@@ -130,11 +131,12 @@ function SettingsView() {
       ]);
       const currentOrg = orgResponse.organization;
       setOrg(currentOrg);
+      setWorkspaceType(panelModeFromOrganization(currentOrg));
       setSettings(settingsResponse);
       setGeneral({
         name: currentOrg.name,
         description: currentOrg.profile.description ?? '',
-        businessType: businessTypeForMode(panelModeFromBusinessType(currentOrg.profile.businessType)),
+        businessType: currentOrg.profile.businessType ?? '',
         website: currentOrg.profile.website ?? '',
         contactEmail: currentOrg.profile.contactEmail ?? '',
         contactPhone: currentOrg.profile.contactPhone ?? '',
@@ -234,6 +236,9 @@ function SettingsView() {
     setError(null);
     try {
       await api('/organizations/current/settings', { method: 'PATCH', body: { [section]: body } });
+      if (section === 'general' && org && workspaceType !== panelModeFromOrganization(org)) {
+        await api('/organizations/current/workspace-type', { method: 'POST', body: { workspaceType } });
+      }
       setNotice('Settings saved.');
       await load();
       if (section === 'general') await workspace.reload();
@@ -372,10 +377,13 @@ function SettingsView() {
                 <input required minLength={2} maxLength={200} className={inputClass} value={general.name} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, name: event.target.value }))} />
               </Field>
               <Field label="Workspace type" hint="Sets the menu and home screen for everyone in this workspace.">
-                <select className={selectClass} value={general.businessType} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, businessType: event.target.value }))}>
+                <select className={selectClass} value={workspaceType} disabled={!canManageOrg} onChange={(event) => setWorkspaceType(event.target.value as PanelMode)}>
                   <option value="freelancer">Solo freelancer</option>
                   <option value="agency">Agency or team</option>
                 </select>
+              </Field>
+              <Field label="Business type">
+                <input className={inputClass} value={general.businessType} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, businessType: event.target.value }))} placeholder="Marketing agency" />
               </Field>
               <Field label="Website">
                 <input className={inputClass} value={general.website} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, website: event.target.value }))} placeholder="https://example.com" />
