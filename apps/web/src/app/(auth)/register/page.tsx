@@ -52,7 +52,7 @@ export default function RegisterPage() {
         },
       });
       await refresh();
-      router.replace('/dashboard');
+      router.replace('/welcome');
     } catch (err) {
       if (err instanceof ApiClientError) {
         setFieldErrors(err.fieldErrors());

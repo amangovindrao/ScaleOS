@@ -6,6 +6,8 @@ import { Alert, Badge, Button, Card } from '@scaleon/ui';
 import { api, buildQuery, describeError } from '@/lib/api';
 import type { AuditEventView, OrganizationDetail, Paginated } from '@/lib/types';
 import { useSession } from '@/components/SessionProvider';
+import { useWorkspace } from '@/components/WorkspaceProvider';
+import { businessTypeForMode, panelModeFromBusinessType } from '@/lib/panel';
 import {
   ConfirmDialog,
   EmptyState,
@@ -60,6 +62,7 @@ const inputClass =
 function SettingsView() {
   const searchParams = useSearchParams();
   const { can, me } = useSession();
+  const workspace = useWorkspace();
   const initialTab = (searchParams.get('tab') as Tab | null) ?? 'general';
   const [tab, setTab] = useState<Tab>(TABS.some((item) => item.id === initialTab) ? initialTab : 'general');
 
@@ -76,7 +79,7 @@ function SettingsView() {
   const [general, setGeneral] = useState({
     name: '',
     description: '',
-    businessType: '',
+    businessType: 'agency',
     website: '',
     contactEmail: '',
     contactPhone: '',
@@ -131,7 +134,7 @@ function SettingsView() {
       setGeneral({
         name: currentOrg.name,
         description: currentOrg.profile.description ?? '',
-        businessType: currentOrg.profile.businessType ?? '',
+        businessType: businessTypeForMode(panelModeFromBusinessType(currentOrg.profile.businessType)),
         website: currentOrg.profile.website ?? '',
         contactEmail: currentOrg.profile.contactEmail ?? '',
         contactPhone: currentOrg.profile.contactPhone ?? '',
@@ -233,6 +236,7 @@ function SettingsView() {
       await api('/organizations/current/settings', { method: 'PATCH', body: { [section]: body } });
       setNotice('Settings saved.');
       await load();
+      if (section === 'general') await workspace.reload();
     } catch (err) {
       setError(describeError(err));
     } finally {
@@ -367,8 +371,11 @@ function SettingsView() {
               <Field label="Organization name">
                 <input required minLength={2} maxLength={200} className={inputClass} value={general.name} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, name: event.target.value }))} />
               </Field>
-              <Field label="Business type">
-                <input className={inputClass} value={general.businessType} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, businessType: event.target.value }))} placeholder="Marketing agency" />
+              <Field label="Workspace type" hint="Sets the menu and home screen for everyone in this workspace.">
+                <select className={selectClass} value={general.businessType} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, businessType: event.target.value }))}>
+                  <option value="freelancer">Solo freelancer</option>
+                  <option value="agency">Agency or team</option>
+                </select>
               </Field>
               <Field label="Website">
                 <input className={inputClass} value={general.website} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, website: event.target.value }))} placeholder="https://example.com" />
