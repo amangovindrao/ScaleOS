@@ -1,180 +1,269 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
-import { cn } from '@scaleon/ui';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { buildAccountLinks, buildNav, buildNewActions, type NavContext } from '@/lib/navigation';
+import { homePathForMode } from '@/lib/panel';
+import type { SearchItem } from '@/lib/search';
+import { useSampleClients } from '@/lib/sample-store';
+import { Icon } from './icons';
 import { useSession } from './SessionProvider';
+import { WorkspaceProvider, useWorkspace } from './WorkspaceProvider';
+import { Brand } from './shell/Brand';
+import { MobileDrawer } from './shell/MobileDrawer';
+import { NewMenu } from './shell/NewMenu';
+import { SearchDialog } from './shell/SearchDialog';
+import { AccountLinks, SidebarNav } from './shell/SidebarNav';
+import { UserCard } from './shell/UserCard';
+import { WorkspaceCard } from './shell/WorkspaceCard';
+import { ErrorState, Skeleton } from './ui';
 
-interface NavItem {
-  href: string;
-  label: string;
-  permission?: string;
-  platformOnly?: boolean;
+function FullScreenLoading({ label }: { label: string }) {
+  return (
+    <div
+      className="flex min-h-screen items-center justify-center bg-background text-sm text-text-muted"
+      role="status"
+    >
+      {label}
+    </div>
+  );
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { href: '/dashboard', label: 'Dashboard' },
-  { href: '/members', label: 'Members', permission: 'platform.members.read' },
-  { href: '/roles', label: 'Roles & permissions', permission: 'platform.roles.read' },
-  { href: '/departments', label: 'Departments', permission: 'platform.departments.read' },
-  { href: '/teams', label: 'Teams', permission: 'platform.teams.read' },
-  { href: '/settings', label: 'Settings', permission: 'platform.organization.read' },
-  { href: '/profile', label: 'My profile' },
-];
-
+/** Session gate: signed-out users go to login, users without a workspace go to onboarding. */
 export function AppShell({ children }: { children: ReactNode }) {
-  const { me, loading, can, isPlatformAdmin, switchOrganization, signOut } = useSession();
+  const { me, loading } = useSession();
   const pathname = usePathname();
   const router = useRouter();
-  const [openForPath, setOpenForPath] = useState<string | null>(null);
-  const menuOpen = openForPath === pathname;
-  const setMenuOpen = (open: boolean) => setOpenForPath(open ? pathname : null);
-  const [switching, setSwitching] = useState(false);
-  const [switchError, setSwitchError] = useState<string | null>(null);
+  const needsLogin = !loading && !me;
+  const needsWorkspace = !loading && Boolean(me) && !me?.activeOrganizationId;
 
   useEffect(() => {
-    if (!loading && !me) router.replace(`/login?next=${encodeURIComponent(pathname || '/dashboard')}`);
-  }, [loading, me, pathname, router]);
+    if (needsLogin) router.replace(`/login?next=${encodeURIComponent(pathname || '/')}`);
+    else if (needsWorkspace) router.replace('/welcome');
+  }, [needsLogin, needsWorkspace, pathname, router]);
 
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-sm text-text-muted" role="status">
-        Loading your workspace…
-      </div>
-    );
-  }
-
+  if (loading) return <FullScreenLoading label="Loading your workspace…" />;
   if (!me) return null;
-
-  const activeOrg = me.organizations.find((org) => org.organizationId === me.activeOrganizationId) ?? null;
-  const displayName = `${me.user.firstName} ${me.user.lastName}`.trim() || me.user.email;
-  const items = NAV_ITEMS.filter((item) => !item.permission || can(item.permission));
-
-  const onSwitch = async (organizationId: string) => {
-    if (!organizationId || organizationId === me.activeOrganizationId) return;
-    setSwitching(true);
-    setSwitchError(null);
-    try {
-      await switchOrganization(organizationId);
-      router.refresh();
-    } catch (error) {
-      setSwitchError(error instanceof Error ? error.message : 'Could not switch organization');
-    } finally {
-      setSwitching(false);
-    }
-  };
-
-  const onSignOut = async () => {
-    await signOut();
-    router.replace('/login');
-  };
+  if (needsWorkspace) return <FullScreenLoading label="Setting up…" />;
 
   return (
-    <div className="flex min-h-screen bg-background text-text">
-      <aside
-        className={cn(
-          'fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border bg-surface transition-transform duration-200',
-          menuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
-        )}
-        aria-label="Primary navigation"
+    <WorkspaceProvider>
+      <PanelShell>{children}</PanelShell>
+    </WorkspaceProvider>
+  );
+}
+
+function useSearchSources(ctx: NavContext): SearchItem[] {
+  const workspace = useWorkspace();
+  const clients = useSampleClients();
+  const canSeeClients = ctx.can('crm.companies.read');
+  return useMemo(() => {
+    const pages: SearchItem[] = [
+      ...buildNav(workspace.mode, ctx).flatMap((group) => group.items),
+      ...buildAccountLinks(workspace.mode, ctx),
+    ].map((item) => ({
+      id: `page-${item.id}`,
+      label: item.label,
+      group: 'Pages',
+      href: item.href,
+      keywords: item.keywords,
+      disabled: item.soon,
+    }));
+    const create: SearchItem[] = buildNewActions(workspace.mode, ctx).map((action) => ({
+      id: `new-${action.id}`,
+      label: `New ${action.label.toLowerCase()}`,
+      group: 'Create',
+      href: action.href,
+      hint: action.description,
+      keywords: [action.label],
+      disabled: action.soon,
+    }));
+    const clientItems: SearchItem[] = canSeeClients
+      ? clients.map((client) => ({
+          id: `client-${client.id}`,
+          label: client.name,
+          group: 'Clients',
+          href: `/clients/${client.id}`,
+          hint: client.contacts[0]?.name,
+          keywords: [
+            client.city,
+            client.industry,
+            ...client.contacts.map((contact) => contact.name),
+          ],
+        }))
+      : [];
+    return [...pages, ...clientItems, ...create];
+  }, [workspace.mode, ctx, clients, canSeeClients]);
+}
+
+function PanelShell({ children }: { children: ReactNode }) {
+  const { can, isPlatformAdmin } = useSession();
+  const workspace = useWorkspace();
+  const pathname = usePathname();
+  const [drawerFor, setDrawerFor] = useState<string | null>(null);
+  const drawerOpen = drawerFor === pathname;
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  const ctx = useMemo<NavContext>(() => ({ can, isPlatformAdmin }), [can, isPlatformAdmin]);
+  const groups = useMemo(() => buildNav(workspace.mode, ctx), [workspace.mode, ctx]);
+  const accountLinks = useMemo(() => buildAccountLinks(workspace.mode, ctx), [workspace.mode, ctx]);
+  const actions = useMemo(() => buildNewActions(workspace.mode, ctx), [workspace.mode, ctx]);
+  const searchSources = useSearchSources(ctx);
+  const ready = workspace.status === 'ready';
+  const home = homePathForMode(workspace.mode);
+
+  useEffect(() => {
+    if (!ready) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = target?.closest('input, textarea, select, [contenteditable="true"]');
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setSearchOpen(true);
+      } else if (
+        event.key === '/' &&
+        !typing &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [ready]);
+
+  const closeDrawer = () => setDrawerFor(null);
+  const orgName = workspace.organization?.name ?? '';
+
+  const navBody = (onNavigate?: () => void) =>
+    ready ? (
+      <>
+        <div className="px-3">
+          <WorkspaceCard name={orgName} mode={workspace.mode} />
+        </div>
+        <div className="flex-1 px-3 py-5">
+          <SidebarNav groups={groups} pathname={pathname} onNavigate={onNavigate} />
+        </div>
+        <div className="space-y-3 border-t border-border p-3">
+          <AccountLinks links={accountLinks} pathname={pathname} onNavigate={onNavigate} />
+          <UserCard />
+        </div>
+      </>
+    ) : (
+      <div className="space-y-3 px-4 py-2" aria-hidden="true">
+        <Skeleton className="h-14 w-full" />
+        {Array.from({ length: 6 }).map((_, index) => (
+          <Skeleton key={index} className="h-9 w-full" />
+        ))}
+      </div>
+    );
+
+  return (
+    <div className="min-h-screen bg-background text-text">
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-md bg-primary px-4 py-2 font-semibold text-primary-text focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
       >
-        <div className="flex h-16 items-center gap-2 border-b border-border px-5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-text">S</span>
-          <span className="text-base font-semibold tracking-tight">ScaleOn OS</span>
+        Skip to main content
+      </a>
+
+      <aside
+        className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col overflow-y-auto border-r border-border bg-surface shadow-e1 lg:flex"
+        aria-label="Sidebar"
+      >
+        <div className="flex h-16 shrink-0 items-center px-5">
+          <Brand href={home} />
         </div>
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-          {items.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  'flex h-10 items-center rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-focus-ring',
-                  active ? 'bg-primary-soft text-primary' : 'text-text-muted hover:bg-surface-subtle hover:text-text',
-                )}
-                aria-current={active ? 'page' : undefined}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-          {isPlatformAdmin ? (
-            <div className="pt-3">
-              <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-text-subtle">Platform</p>
-              <Link
-                href="/platform"
-                className={cn(
-                  'flex h-10 items-center rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-focus-ring',
-                  pathname.startsWith('/platform') ? 'bg-primary-soft text-primary' : 'text-text-muted hover:bg-surface-subtle hover:text-text',
-                )}
-                aria-current={pathname.startsWith('/platform') ? 'page' : undefined}
-              >
-                Platform administration
-              </Link>
-            </div>
-          ) : null}
-        </nav>
-        <div className="border-t border-border p-3">
-          <p className="truncate px-2 text-sm font-medium text-text">{displayName}</p>
-          <p className="truncate px-2 text-xs text-text-muted">{me.user.email}</p>
-          <button
-            type="button"
-            onClick={() => void onSignOut()}
-            className="mt-2 h-9 w-full rounded-md border border-border-strong px-3 text-sm text-text hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-focus-ring"
-          >
-            Sign out
-          </button>
-        </div>
+        {navBody()}
       </aside>
 
-      {menuOpen ? (
-        <button
-          type="button"
-          aria-label="Close navigation"
-          className="fixed inset-0 z-30 bg-overlay lg:hidden"
-          onClick={() => setMenuOpen(false)}
-        />
-      ) : null}
+      <MobileDrawer id="mobile-menu" open={drawerOpen} onClose={closeDrawer}>
+        {navBody(closeDrawer)}
+      </MobileDrawer>
 
-      <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-surface/95 px-4 backdrop-blur sm:px-6">
+      <div className="flex min-h-screen min-w-0 flex-col lg:pl-64">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur sm:gap-3 sm:px-6">
           <button
             type="button"
-            aria-label="Open navigation"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(!menuOpen)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border-strong text-text hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-focus-ring lg:hidden"
+            aria-label="Open menu"
+            aria-expanded={drawerOpen}
+            aria-controls="mobile-menu"
+            onClick={() => setDrawerFor(pathname)}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-text hover:bg-surface-subtle lg:hidden"
           >
-            ☰
+            <Icon name="menu" className="h-6 w-6" />
           </button>
-          <div className="min-w-0 flex-1">
-            {me.organizations.length > 1 ? (
-              <select
-                aria-label="Switch organization"
-                value={me.activeOrganizationId ?? ''}
-                disabled={switching}
-                onChange={(event) => void onSwitch(event.target.value)}
-                className="h-10 max-w-64 truncate rounded-md border border-border-strong bg-surface px-3 text-sm text-text focus-visible:outline-2 focus-visible:outline-focus-ring disabled:opacity-60"
-              >
-                {!me.activeOrganizationId ? <option value="">No organization selected</option> : null}
-                {me.organizations.map((org) => (
-                  <option key={org.organizationId} value={org.organizationId}>
-                    {org.name}
-                  </option>
-                ))}
-              </select>
-            ) : activeOrg ? (
-              <p className="truncate text-sm font-medium text-text">{activeOrg.name}</p>
-            ) : (
-              <p className="truncate text-sm text-text-muted">No organization yet</p>
-            )}
-            {switchError ? <p className="mt-1 text-xs text-danger">{switchError}</p> : null}
+          <div className="lg:hidden">
+            <Brand href={home} />
           </div>
+          <div className="min-w-0 flex-1">
+            {ready ? (
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                aria-keyshortcuts="Control+K"
+                className="hidden h-10 w-full max-w-md items-center gap-3 rounded-md border border-border-strong/60 bg-surface px-3 text-left text-sm text-text-muted shadow-button-quiet hover:border-border-strong sm:flex"
+              >
+                <Icon name="search" className="h-4 w-4 shrink-0" />
+                <span className="min-w-0 flex-1 truncate">Search clients and pages</span>
+                <kbd className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 font-sans text-[11px] font-semibold text-text-muted">
+                  Ctrl K
+                </kbd>
+              </button>
+            ) : null}
+          </div>
+          {ready ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                aria-label="Search"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-text hover:bg-surface-subtle sm:hidden"
+              >
+                <Icon name="search" className="h-5 w-5" />
+              </button>
+              <NewMenu actions={actions} />
+            </>
+          ) : null}
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+
+        <main
+          id="main"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 focus:outline-none sm:px-6 lg:px-8 lg:py-8"
+        >
+          {workspace.status === 'error' ? (
+            <ErrorState
+              title="We couldn’t open your workspace"
+              error={workspace.error}
+              onRetry={() => void workspace.reload()}
+            />
+          ) : ready ? (
+            children
+          ) : (
+            <div className="space-y-6" role="status" aria-label="Loading">
+              <Skeleton className="h-10 w-64" />
+              <Skeleton className="h-56 w-full" />
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Skeleton className="h-28" />
+                <Skeleton className="h-28" />
+                <Skeleton className="h-28" />
+              </div>
+            </div>
+          )}
+        </main>
       </div>
+
+      {ready ? (
+        <SearchDialog
+          open={searchOpen}
+          onClose={() => setSearchOpen(false)}
+          items={searchSources}
+        />
+      ) : null}
     </div>
   );
 }
