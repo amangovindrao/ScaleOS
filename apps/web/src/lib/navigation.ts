@@ -1,4 +1,5 @@
 import type { IconName } from '@/components/icons';
+import { AREAS, LINK_READ_PERMISSIONS } from './flow';
 import type { PanelMode } from './panel';
 
 export interface NavItem {
@@ -8,13 +9,15 @@ export interface NavItem {
   icon: IconName;
   /** Hidden unless the user has this permission. */
   permission?: string;
-  /** Screen not built yet: shown with a "Soon" tag in the freelancer menu, never in the agency menu. */
-  soon?: boolean;
-  platformOnly?: boolean;
+  /** Hidden unless the user has at least one of these permissions. */
+  anyPermission?: string[];
   /** Hidden when this feature is off for the workspace (the API blocks it too). */
   feature?: string;
+  platformOnly?: boolean;
   /** Extra words that help global search find this page. */
   keywords?: string[];
+  /** Other paths that belong to this menu item and keep it highlighted. */
+  also?: string[];
 }
 
 export interface NavGroup {
@@ -30,79 +33,147 @@ export interface NavContext {
   hasFeature?: (key: string) => boolean;
 }
 
-const FREELANCER_NAV: NavGroup[] = [
+const CLIENTS: NavItem = {
+  id: 'clients',
+  href: '/clients',
+  label: 'Clients',
+  icon: 'clients',
+  ...AREAS.clients,
+  keywords: ['customers', 'companies'],
+};
+const LEADS: NavItem = {
+  id: 'leads',
+  href: '/leads',
+  label: 'Leads',
+  icon: 'leads',
+  ...AREAS.leads,
+  keywords: ['prospects', 'enquiries', 'pipeline'],
+};
+const PROPOSALS: NavItem = {
+  id: 'proposals',
+  href: '/proposals',
+  label: 'Proposals',
+  icon: 'proposals',
+  ...AREAS.proposals,
+  keywords: ['quotes', 'estimates'],
+};
+const CONTRACTS: NavItem = {
+  id: 'contracts',
+  href: '/contracts',
+  label: 'Contracts',
+  icon: 'contracts',
+  ...AREAS.contracts,
+  keywords: ['agreements'],
+};
+const SERVICES: NavItem = {
+  id: 'services',
+  href: '/services',
+  label: 'Services',
+  icon: 'services',
+  ...AREAS.services,
+  keywords: ['catalogue', 'catalog', 'prices', 'rates'],
+};
+const PROJECTS: NavItem = {
+  id: 'projects',
+  href: '/projects',
+  label: 'Projects',
+  icon: 'projects',
+  ...AREAS.projects,
+  keywords: ['work', 'tasks', 'change requests'],
+};
+const TIME: NavItem = {
+  id: 'time',
+  href: '/time',
+  label: 'Time',
+  icon: 'time',
+  ...AREAS.time,
+  keywords: ['hours', 'timer', 'timesheet'],
+};
+const MONEY: NavItem = {
+  id: 'money',
+  href: '/money',
+  label: 'Money',
+  icon: 'money',
+  ...AREAS.invoices,
+  keywords: ['invoices', 'payments', 'billing'],
+};
+const CLIENT_HUB: NavItem = {
+  id: 'client-hub',
+  href: '/client-hub',
+  label: 'Client Hub',
+  icon: 'hub',
+  anyPermission: LINK_READ_PERMISSIONS,
+  feature: 'portal.client_hub',
+  keywords: ['portal', 'share', 'links'],
+};
+
+/** Related pages that share one entry in the freelancer menu. The first allowed page leads. */
+const SECTIONS: Record<string, NavItem[]> = {
+  clients: [CLIENTS, LEADS],
+  proposals: [PROPOSALS, CONTRACTS, SERVICES],
+};
+
+const MONEY_SECTION: NavItem[] = [
+  { ...MONEY, label: 'Invoices' },
   {
-    id: 'main',
-    label: null,
-    items: [
-      {
-        id: 'today',
-        href: '/today',
-        label: 'Today',
-        icon: 'today',
-        keywords: ['home', 'dashboard', 'money path'],
-      },
-      {
-        id: 'clients',
-        href: '/clients',
-        label: 'Clients',
-        icon: 'clients',
-        permission: 'crm.companies.read',
-        feature: 'crm.basic',
-        keywords: ['customers', 'companies'],
-      },
-      {
-        id: 'proposals',
-        href: '/proposals',
-        label: 'Proposals',
-        icon: 'proposals',
-        permission: 'crm.quotations.read',
-        feature: 'sales.proposals_contracts',
-        soon: true,
-        keywords: ['quotes', 'estimates'],
-      },
-      {
-        id: 'projects',
-        href: '/projects',
-        label: 'Projects',
-        icon: 'projects',
-        permission: 'delivery.projects.read',
-        feature: 'delivery.projects',
-        soon: true,
-        keywords: ['work', 'tasks'],
-      },
-      {
-        id: 'time',
-        href: '/time',
-        label: 'Time',
-        icon: 'time',
-        permission: 'delivery.time.read',
-        feature: 'delivery.projects',
-        soon: true,
-        keywords: ['hours', 'timer', 'timesheet'],
-      },
-      {
-        id: 'money',
-        href: '/money',
-        label: 'Money',
-        icon: 'money',
-        permission: 'finance.invoices.read',
-        feature: 'finance.invoicing',
-        soon: true,
-        keywords: ['invoices', 'payments', 'billing'],
-      },
-      {
-        id: 'client-hub',
-        href: '/client-hub',
-        label: 'Client Hub',
-        icon: 'hub',
-        permission: 'portal.accounts.read',
-        feature: 'portal.client_hub',
-        soon: true,
-        keywords: ['portal', 'share'],
-      },
-    ],
+    ...MONEY,
+    id: 'money-reminders',
+    href: '/money/reminders',
+    label: 'Reminders',
+    keywords: ['follow up', 'chase'],
   },
+  {
+    ...MONEY,
+    id: 'money-tax',
+    href: '/money/tax-rules',
+    label: 'Tax rules',
+    ...AREAS.tax,
+    keywords: ['gst', 'tds'],
+  },
+  {
+    ...MONEY,
+    id: 'money-settings',
+    href: '/money/settings',
+    label: 'Billing settings',
+    keywords: ['gst', 'gateway', 'razorpay', 'stripe', 'reminders'],
+  },
+];
+
+const FREELANCER_NAV: NavItem[][] = [
+  [
+    {
+      id: 'today',
+      href: '/today',
+      label: 'Today',
+      icon: 'today',
+      keywords: ['home', 'dashboard', 'money path'],
+    },
+  ],
+  SECTIONS.clients!,
+  SECTIONS.proposals!,
+  [PROJECTS],
+  [TIME],
+  [MONEY],
+  [
+    {
+      id: 'emails',
+      href: '/emails',
+      label: 'Emails',
+      icon: 'mail',
+      keywords: ['inbox', 'gmail', 'outlook', 'hostinger', 'godaddy'],
+    },
+  ],
+  [CLIENT_HUB],
+  [
+    {
+      id: 'interns',
+      href: '/interns',
+      label: 'Interns',
+      icon: 'members',
+      permission: 'platform.members.read',
+      keywords: ['internship', 'batch', 'program'],
+    },
+  ],
 ];
 
 const AGENCY_NAV: NavGroup[] = [
@@ -119,19 +190,22 @@ const AGENCY_NAV: NavGroup[] = [
       },
     ],
   },
+  { id: 'sales', label: 'Sales', items: [LEADS, CLIENTS, PROPOSALS, CONTRACTS, SERVICES] },
   {
     id: 'work',
     label: 'Work',
     items: [
+      PROJECTS,
+      TIME,
+      MONEY,
       {
-        id: 'clients',
-        href: '/clients',
-        label: 'Clients',
-        icon: 'clients',
-        permission: 'crm.companies.read',
-        feature: 'crm.basic',
-        keywords: ['customers', 'companies'],
+        id: 'emails',
+        href: '/emails',
+        label: 'Emails',
+        icon: 'mail',
+        keywords: ['inbox', 'gmail', 'outlook', 'hostinger', 'godaddy'],
       },
+      CLIENT_HUB,
     ],
   },
   {
@@ -145,6 +219,14 @@ const AGENCY_NAV: NavGroup[] = [
         icon: 'members',
         permission: 'platform.members.read',
         keywords: ['people', 'invite', 'staff'],
+      },
+      {
+        id: 'interns',
+        href: '/interns',
+        label: 'Interns',
+        icon: 'members',
+        permission: 'platform.members.read',
+        keywords: ['internship', 'batch', 'program'],
       },
       {
         id: 'departments',
@@ -202,20 +284,50 @@ const AGENCY_NAV: NavGroup[] = [
   },
 ];
 
-function allowed(item: NavItem, mode: PanelMode, ctx: NavContext): boolean {
+function allowed(item: NavItem, ctx: NavContext): boolean {
   if (item.platformOnly && !ctx.isPlatformAdmin) return false;
   if (item.permission && !ctx.can(item.permission)) return false;
-  if (mode === 'agency' && item.soon) return false;
+  if (item.anyPermission && !item.anyPermission.some((key) => ctx.can(key))) return false;
   if (item.feature && ctx.hasFeature && !ctx.hasFeature(item.feature)) return false;
   return true;
 }
 
-/** Menu for a panel, filtered by the user's permissions. Empty groups are dropped. */
+/** Menu for a panel, filtered by permissions and features. Empty groups are dropped. */
 export function buildNav(mode: PanelMode, ctx: NavContext): NavGroup[] {
-  const source = mode === 'freelancer' ? FREELANCER_NAV : AGENCY_NAV;
-  return source
-    .map((group) => ({ ...group, items: group.items.filter((item) => allowed(item, mode, ctx)) }))
-    .filter((group) => group.items.length > 0);
+  if (mode === 'freelancer') {
+    const items = FREELANCER_NAV.flatMap((section) => {
+      const [lead, ...rest] = section.filter((item) => allowed(item, ctx));
+      if (!lead) return [];
+      return [rest.length > 0 ? { ...lead, also: rest.map((item) => item.href) } : lead];
+    });
+    return [{ id: 'main', label: null, items }];
+  }
+  return AGENCY_NAV.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => allowed(item, ctx)),
+  })).filter((group) => group.items.length > 0);
+}
+
+/** Links between related pages, shown above a list. Empty when there is nothing to switch to. */
+export function buildSectionNav(
+  section: 'clients' | 'proposals' | 'money',
+  mode: PanelMode,
+  ctx: NavContext,
+): NavItem[] {
+  // The agency menu already lists these pages one by one.
+  if (section !== 'money' && mode === 'agency') return [];
+  const source = section === 'money' ? MONEY_SECTION : (SECTIONS[section] ?? []);
+  const items = source.filter((item) => allowed(item, ctx));
+  return items.length > 1 ? items : [];
+}
+
+/** Every page the user can open, for global search. */
+export function buildSearchPages(mode: PanelMode, ctx: NavContext): NavItem[] {
+  const pages = buildNav(mode, ctx).flatMap((group) => group.items);
+  const extra = [...Object.values(SECTIONS).flat(), ...MONEY_SECTION.slice(1)].filter(
+    (item) => allowed(item, ctx) && !pages.some((page) => page.id === item.id),
+  );
+  return [...pages, ...extra, ...buildAccountLinks(mode, ctx)];
 }
 
 /** Links shown under the menu in the freelancer sidebar (the main menu stays at seven items). */
@@ -249,61 +361,74 @@ export interface NewAction {
   label: string;
   description: string;
   icon: IconName;
-  href?: string;
+  href: string;
   permission?: string;
-  soon?: boolean;
   feature?: string;
 }
 
-const FREELANCER_NEW: NewAction[] = [
-  {
-    id: 'client',
-    label: 'Client',
-    description: 'Add someone you work for',
-    icon: 'clients',
-    href: '/clients/new',
-    permission: 'crm.companies.create',
-    feature: 'crm.basic',
-  },
+const NEW_CLIENT: NewAction = {
+  id: 'client',
+  label: 'Client',
+  description: 'Add someone you work for',
+  icon: 'clients',
+  href: '/clients/new',
+  permission: 'crm.companies.create',
+  feature: 'crm.basic',
+};
+
+const NEW_WORK: NewAction[] = [
   {
     id: 'proposal',
     label: 'Proposal',
     description: 'Send a price for new work',
     icon: 'proposals',
+    href: '/proposals/new',
     permission: 'crm.quotations.create',
     feature: 'sales.proposals_contracts',
-    soon: true,
+  },
+  {
+    id: 'project',
+    label: 'Project',
+    description: 'Start tracking work',
+    icon: 'projects',
+    href: '/projects/new',
+    permission: 'delivery.projects.create',
+    feature: 'delivery.projects',
   },
   {
     id: 'invoice',
     label: 'Invoice',
     description: 'Ask a client to pay',
     icon: 'money',
+    href: '/money/new',
     permission: 'finance.invoices.create',
     feature: 'finance.invoicing',
-    soon: true,
   },
   {
     id: 'time',
     label: 'Time entry',
     description: 'Log hours you worked',
     icon: 'time',
+    href: '/time/new',
     permission: 'delivery.time.create',
     feature: 'delivery.projects',
-    soon: true,
+  },
+  {
+    id: 'lead',
+    label: 'Lead',
+    description: 'Note a new enquiry',
+    icon: 'leads',
+    href: '/leads/new',
+    permission: 'crm.leads.create',
+    feature: 'crm.basic',
   },
 ];
 
+const FREELANCER_NEW: NewAction[] = [NEW_CLIENT, ...NEW_WORK];
+
 const AGENCY_NEW: NewAction[] = [
-  {
-    id: 'client',
-    label: 'Client',
-    description: 'Add a company you work for',
-    icon: 'clients',
-    href: '/clients/new',
-    permission: 'crm.companies.create',
-    feature: 'crm.basic',
-  },
+  { ...NEW_CLIENT, description: 'Add a company you work for' },
+  ...NEW_WORK,
   {
     id: 'invite',
     label: 'Invite a teammate',
@@ -332,12 +457,11 @@ const AGENCY_NEW: NewAction[] = [
   },
 ];
 
-/** Items for the global "New" button. The agency list only contains built actions. */
+/** Items for the global "New" button. */
 export function buildNewActions(mode: PanelMode, ctx: NavContext): NewAction[] {
   const source = mode === 'freelancer' ? FREELANCER_NEW : AGENCY_NEW;
   return source.filter((action) => {
     if (action.permission && !ctx.can(action.permission)) return false;
-    if (mode === 'agency' && action.soon) return false;
     if (action.feature && ctx.hasFeature && !ctx.hasFeature(action.feature)) return false;
     return true;
   });

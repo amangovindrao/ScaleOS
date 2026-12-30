@@ -1,11 +1,11 @@
 # Master Product Requirements Document (PRD)
 
-Product: **ScaleOn OS** — multi-tenant agency operating system and SaaS platform.
+Product: **ScaleOs** — multi-tenant agency operating system and SaaS platform.
 Status: Foundation baseline. This PRD defines scope and quality bars; module-level detail lives in `docs/modules/` and `docs/MODULE_INVENTORY.md`.
 
 ## 1. Problem statement
 
-Agencies run on fragmented tools. Leadership lacks a single source of truth, staff duplicate data entry across CRM, project, marketing, HR and finance tools, clients lack scoped visibility, and mobile leaders cannot query or act on operations hands-free. ScaleOn OS unifies these functions in one permission-aware, multi-tenant platform with a voice-first AI assistant.
+Agencies run on fragmented tools. Leadership lacks a single source of truth, staff duplicate data entry across CRM, project, marketing, HR and finance tools, clients lack scoped visibility, and mobile leaders cannot query or act on operations hands-free. ScaleOs unifies these functions in one permission-aware, multi-tenant platform with a voice-first AI assistant.
 
 ## 2. Goals
 

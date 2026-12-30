@@ -1,6 +1,6 @@
-import type { DatabaseClient, Prisma, TenantTransaction } from '@scaleon/database';
-import { withTenant } from '@scaleon/database';
-import { ForbiddenError, NotFoundError } from '@scaleon/shared';
+import type { DatabaseClient, Prisma, TenantTransaction } from '@scaleos/database';
+import { withTenant } from '@scaleos/database';
+import { ForbiddenError, NotFoundError, ValidationError } from '@scaleos/shared';
 import type { AuditService } from '../audit/audit.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { recordAudit } from '../crm/crm-shared';
@@ -64,7 +64,12 @@ export async function ensureFinanceSettings(
   const created = await tx.financeSetting.upsert({
     where: { id: organizationId },
     update: {},
-    create: { id: organizationId },
+    create: {
+      id: organizationId,
+      baseCurrency:
+        (await tx.organizationSetting.findUnique({ where: { id: organizationId }, select: { currency: true } }))
+          ?.currency ?? 'INR',
+    },
   });
   return created;
 }
@@ -108,20 +113,18 @@ export async function nextDocumentNumber(
   kind: FinanceSequenceKind,
   now = new Date(),
 ): Promise<string> {
-  const settings = await ensureFinanceSettings(tx, organizationId);
+  await ensureFinanceSettings(tx, organizationId);
   const fields = SEQUENCE_FIELDS[kind];
-  const current = Number(settings[fields.next]);
+  // One atomic UPDATE: concurrent callers queue on the row lock instead of failing.
+  const settings = await tx.financeSetting.update({
+    where: { id: organizationId },
+    data: { [fields.next]: { increment: 1 } },
+  });
+  const current = Number(settings[fields.next]) - 1;
   const prefixValue: unknown = settings[fields.prefix];
   const formatValue: unknown = fields.format ? settings[fields.format] : undefined;
   const prefix = typeof prefixValue === 'string' ? prefixValue : '';
   const format = typeof formatValue === 'string' ? formatValue : DEFAULT_FORMATS[kind];
-  const updated = await tx.financeSetting.updateMany({
-    where: { id: organizationId, [fields.next]: current },
-    data: { [fields.next]: current + 1 },
-  });
-  if (updated.count === 0) {
-    throw new Error('Document numbering conflict; please retry');
-  }
   return formatDocumentNumber({
     prefix,
     format,
@@ -132,6 +135,11 @@ export async function nextDocumentNumber(
 }
 
 export async function findInvoiceOrThrow(tx: TenantTransaction, organizationId: string, invoiceId: string) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(invoiceId)) {
+    throw new NotFoundError('Invoice not found');
+  }
+  // Serialize changes to one invoice so two payments cannot both pass the balance check.
+  await tx.$queryRaw`SELECT id FROM finance_invoices WHERE id = ${invoiceId}::uuid AND organization_id = ${organizationId}::uuid FOR UPDATE`;
   const invoice = await tx.financeInvoice.findFirst({ where: { id: invoiceId, organizationId } });
   if (!invoice) throw new NotFoundError('Invoice not found');
   return invoice;
@@ -174,10 +182,10 @@ export function pageResult<T>(items: T[], total: number, page: number, pageSize:
 
 export function parseDateOnly(value: string, field: string): Date {
   if (!/^\d{4}-\d{2}-\d{2}/.test(value)) {
-    throw new Error(`${field} must be an ISO date (YYYY-MM-DD)`);
+    throw new ValidationError(`${field} must be an ISO date (YYYY-MM-DD)`);
   }
   const parsed = new Date(value.length === 10 ? `${value}T00:00:00.000Z` : value);
-  if (Number.isNaN(parsed.getTime())) throw new Error(`${field} is not a valid date`);
+  if (Number.isNaN(parsed.getTime())) throw new ValidationError(`${field} is not a valid date`);
   return parsed;
 }
 

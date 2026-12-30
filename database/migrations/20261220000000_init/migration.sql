@@ -1,4 +1,4 @@
--- ScaleOn OS — initial database migration
+-- ScaleOs — initial database migration
 -- Generated from database/schema (Prisma 7.10.1) with the hardening section appended.
 -- Do not edit applied migrations; create a new one with `pnpm db:migrate:create <name>`.
 
@@ -752,7 +752,7 @@ ALTER TABLE ONLY public.user_role_assignments
     ADD CONSTRAINT user_role_assignments_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON UPDATE CASCADE ON DELETE RESTRICT;
 
 -- =============================================================================
--- ScaleOn OS hardening (appended to the Prisma-generated DDL)
+-- ScaleOs hardening (appended to the Prisma-generated DDL)
 --   1. Case-insensitive unique email address
 --   2. Partial unique indexes for soft-deleted records
 --   3. CHECK constraints for scope/tenancy consistency

@@ -1,4 +1,4 @@
--- ScaleOn OS — Phase 2B: clients, sales pipeline, service catalogue, proposals,
+-- ScaleOs — Phase 2B: clients, sales pipeline, service catalogue, proposals,
 -- contracts, onboarding, delivery handoff and client portal foundation.
 -- DDL matches database/schema/sales.prisma; tenant hardening appended below.
 
@@ -910,7 +910,7 @@ ALTER TABLE "leads" ADD COLUMN "converted_client_id" UUID;
 ALTER TABLE "leads" ADD COLUMN "converted_deal_id" UUID;
 
 -- =============================================================================
--- ScaleOn OS Phase 2B tenant hardening
+-- ScaleOs Phase 2B tenant hardening
 -- =============================================================================
 DO $$
 DECLARE

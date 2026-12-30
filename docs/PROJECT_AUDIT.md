@@ -50,9 +50,9 @@ None. This is a greenfield project; no legacy constraints, no migration of exist
 
 ## 5. Branding gap
 
-The request instructs not to invent a new brand identity and to use existing official ScaleOn assets when present. None were present in the repository. The foundation therefore:
+The request instructs not to invent a new brand identity and to use existing official ScaleOs assets when present. None were present in the repository. The foundation therefore:
 
-- Uses the product name **ScaleOn OS** as text only.
+- Uses the product name **ScaleOs** as text only.
 - Places a clearly labelled placeholder area for the logo in `apps/web/public/brand/` and a documented token contract for brand colours/typography.
 - Uses provisional, neutral, accessible colour tokens that can be replaced by the official brand palette without touching component code.
 

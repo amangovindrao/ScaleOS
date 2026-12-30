@@ -1,4 +1,4 @@
-# ScaleOn OS — Dual-Panel Plan v2 (Freelancer Panel & Agency Panel)
+# ScaleOs — Dual-Panel Plan v2 (Freelancer Panel & Agency Panel)
 
 > [!NOTE]
 > This is a **plan only** — no application code or database schema has been modified. Code status tags and counts are carried over from v1 and have **not** been re-verified against the repository. Tax and privacy points were web-checked on 28 Dec 2026, mostly against secondary sources; a CA and a lawyer must confirm them before release.
@@ -13,7 +13,7 @@
 | 2 | Phase 2 needed clients to sign, pay and approve, but the Client Hub came in Phase 4 | Secure client links move into the first release |
 | 3 | AI sat in the Freelancer sidebar and features, but the live LLM came in Phase 5 | AI item hidden until it ships |
 | 4 | `workspaceType` and `panel.*` feature keys both decided the panel | `workspaceType` picks the UI; entitlements alone control access |
-| 5 | No way for ScaleOn to charge its own customers | Subscription billing added before paid launch |
+| 5 | No way for ScaleOs to charge its own customers | Subscription billing added before paid launch |
 | 6 | No privacy, security, operations or launch plan | New sections 8 and 9 |
 | 7 | MVP was too large to validate quickly | Split into Release 1 (core money loop) and Release 2 |
 | 8 | Downgrade rule clashed with guest collaborators | Guests do not count as internal members |
@@ -25,8 +25,8 @@
 **Recommendation:** Build **one shared multi-tenant backend** and expose **two distinct panel experiences** — **Freelancer Panel** and **Agency Panel** — driven by:
 
 1. A workspace type (`workspace_type: 'freelancer' | 'agency'`) on `Organization` (defaulting to `'agency'` for existing rows so nothing breaks).
-2. Existing **feature entitlements** (`Feature`, `PlanFeature`, `OrganizationFeatureEntitlement` in [platform.prisma](file:///x:/Codes/Projects/ScaleOn_OS_management_software/database/schema/platform.prisma)) — never hard-code `if (plan === 'agency')` inside feature controllers.
-3. Dedicated **role templates** (`solo_freelancer` alongside the existing 9 agency templates in [role-templates.ts](file:///x:/Codes/Projects/ScaleOn_OS_management_software/packages/permissions/src/role-templates.ts)).
+2. Existing **feature entitlements** (`Feature`, `PlanFeature`, `OrganizationFeatureEntitlement` in [platform.prisma](file:///x:/Codes/Projects/ScaleOs_OS_management_software/database/schema/platform.prisma)) — never hard-code `if (plan === 'agency')` inside feature controllers.
+3. Dedicated **role templates** (`solo_freelancer` alongside the existing 9 agency templates in [role-templates.ts](file:///x:/Codes/Projects/ScaleOs_OS_management_software/packages/permissions/src/role-templates.ts)).
 4. **Progressive disclosure in the UI** — Freelancer Panel stays fast, calm, and solo-first (no HR, departments, teams, or RBAC clutter); Agency Panel unlocks full multi-role operations, profitability, utilization, client portals, and team governance.
 5. **One-click Freelancer → Agency Upgrade** — because every record already belongs to `organizationId` (not `userId`), upgrading a solo freelancer into an agency preserves every client, proposal, contract, project, time log, and invoice with zero data migration.
 
@@ -61,9 +61,9 @@ Benchmarked against **Productive, Scoro, Accelo, Ravetree, Teamwork, Float, Many
   7. **White-label client experience:** Clients seeing third-party branding/links instead of a polished branded portal (`portal.youragency.com`).
 
 ### C. Key Architectural Research Insight (Dual-Mode SaaS)
-- Always scope resources to a **Workspace / Organization** (never directly to `userId`). ScaleOn OS already does this via `organizationId` + PostgreSQL forced RLS.
+- Always scope resources to a **Workspace / Organization** (never directly to `userId`). ScaleOs already does this via `organizationId` + PostgreSQL forced RLS.
 - Decouple **billing plans** from **feature flags/entitlements** so you can sell Freelancer, Freelancer Pro, Agency Starter, Agency Scale, or hybrid packs without code rewrites.
-- Support a **Workspace Switcher** so a freelancer who also works inside a client's or partner's agency can switch between their solo workspace and an agency workspace seamlessly (ScaleOn OS already supports multi-org switching in [SessionProvider](file:///x:/Codes/Projects/ScaleOn_OS_management_software/apps/web/src/components/SessionProvider.tsx)).
+- Support a **Workspace Switcher** so a freelancer who also works inside a client's or partner's agency can switch between their solo workspace and an agency workspace seamlessly (ScaleOs already supports multi-org switching in [SessionProvider](file:///x:/Codes/Projects/ScaleOs_OS_management_software/apps/web/src/components/SessionProvider.tsx)).
 
 ---
 
@@ -82,9 +82,9 @@ Benchmarked against **Productive, Scoro, Accelo, Ravetree, Teamwork, Float, Many
 8. **AI Assistant** *(hidden until the LLM features ship)*
    *(Plus compact footer links: Calendar/Booking, Portfolio/Intake Forms, Settings & Upgrade to Agency)*
 
-### Feature Breakdown (Mapped to Current ScaleOn OS Codebase)
+### Feature Breakdown (Mapped to Current ScaleOs Codebase)
 
-| Category | Feature | Why Freelancers Need It | ScaleOn OS Status |
+| Category | Feature | Why Freelancers Need It | ScaleOs Status |
 | --- | --- | --- | --- |
 | **Home** | Cash-flow pulse (earned, pending, overdue, tax set-aside est.) | Instant financial clarity without spreadsheets | Extend `analytics` |
 | **Home** | "Today's Focus" (due tasks, overdue follow-ups, active timer, unsigned proposals) | Stops daily context-switching | New UI + aggregate API |
@@ -139,15 +139,15 @@ Benchmarked against **Productive, Scoro, Accelo, Ravetree, Teamwork, Float, Many
 11. **AI Assistant & Voice** *(Workspace copilot + Voice command mode)*
 12. **Administration** *(Members, Roles & Permissions, Departments, Teams, White-Label Branding, Billing, Audit & Security)*
 
-### Feature Breakdown (Mapped to Current ScaleOn OS Codebase)
+### Feature Breakdown (Mapped to Current ScaleOs Codebase)
 
-| Category | Feature | Why Agencies Need It | ScaleOn OS Status |
+| Category | Feature | Why Agencies Need It | ScaleOs Status |
 | --- | --- | --- | --- |
 | **Command** | Role-based dashboards (Founder margin/cash view, PM risk/capacity view, Sales quota view, Staff "My Work") | Stops manual "what's the status of X?" chasing | Extend `analytics` + `web` |
 | **CRM & Sales** | Full Lead pipeline, CSV import, deduplication, custom fields, outreach templates, follow-ups, **Employee Sales Targets** | Repeatable outbound + sales team accountability | **API built** (`crm`), needs UI |
 | **Sales & Handoff** | Service Catalog (categories, add-ons, packages), Role-based quoting matrix, Proposals (versions, view tracking, approvals), Contracts + clauses, **Sales → Delivery Handoff** | Quote-to-cash consistency & zero context loss when deals close | **Schema ready** (`sales.prisma` — 33 models), needs API + UI |
 | **Client Ops** | Client 360 (contacts, health score, activities, docs, linked projects/invoices), Reusable **Client Onboarding** checklists & intake | Consistent kickoff across dozens of clients | **Schema ready** (`Client*`, `ClientOnboarding`), needs API + UI |
-| **Client Portal** | **White-Label Client Portal** (`portal.agency.com`, custom logo/colors/SMTP, zero ScaleOn branding), **Single Point of Approval (SPOC)** designation, Asset **Proofing** (versioned comments/sign-off) | Eliminates chaotic feedback threads & raises perceived agency value | **New** (portal routes + proofing UI + custom domain config) |
+| **Client Portal** | **White-Label Client Portal** (`portal.agency.com`, custom logo/colors/SMTP, zero ScaleOs branding), **Single Point of Approval (SPOC)** designation, Asset **Proofing** (versioned comments/sign-off) | Eliminates chaotic feedback threads & raises perceived agency value | **New** (portal routes + proofing UI + custom domain config) |
 | **Scope Control** | Formal **Change Order Workflow** linked to SOW/retainer (cost + timeline impact + client sign-off before entering active queue) | Protects gross margins from unbilled creep | **New** (shared engine with Freelancer Change Requests) |
 | **Delivery** | Multi-project portfolio, templates, dependencies, checklists, task reviews, health indicators (green/amber/red), milestone gates, billable/non-billable timesheets & manager approval | Standardized execution across teams | **API built** (`projects`, `tasks`, `time`), needs UI |
 | **Retainers & SLA** | **Retainer Management** (monthly hour/fee caps, rollover rules, over-servicing alerts, recurring auto-billing) + **SLA Tracking** (response/resolution timers & breach alerts) | Solves recurring revenue & support-retainer tracking | **New** (extend `projects` + `finance` recurring billing) |
@@ -187,7 +187,7 @@ Benchmarked against **Productive, Scoro, Accelo, Ravetree, Teamwork, Float, Many
 
 ### A. Database Changes (Prisma — expand-only migrations)
 
-1. **`Organization` in [identity.prisma](file:///x:/Codes/Projects/ScaleOn_OS_management_software/database/schema/identity.prisma):**
+1. **`Organization` in [identity.prisma](file:///x:/Codes/Projects/ScaleOs_OS_management_software/database/schema/identity.prisma):**
    - Add enum `WorkspaceType { freelancer, agency }` and column `workspaceType WorkspaceType @default(agency) @map("workspace_type")`.
    - Add optional `upgradedFromType`, `upgradedAt` (audit history for freelancer → agency upgrades).
    - Add optional white-label portal fields on `OrganizationSetting` (`portalCustomDomain`, `portalDomainVerifiedAt`, `hidePlatformBranding`, `portalSmtpConnectionId`).
@@ -201,7 +201,7 @@ Benchmarked against **Productive, Scoro, Accelo, Ravetree, Teamwork, Float, Many
    - Client Hub / Portal token & SPOC fields: `isPrimaryApprover` on `ClientContact`, magic-link portal sessions scoped strictly to `clientId` + `organizationId` (RLS enforced!).
    - Contractor bench profile fields on `FinanceVendor` (skills, tier, portfolio URL, scorecard rating, default brief template).
    - Capacity allocations table: `ResourceAllocation` (`organizationId`, `memberId` or `roleKey`, `projectId` or `dealId`, `weekStart`, `allocatedHours`, `allocationType: confirmed | tentative`).
-3. **Plans & Feature Entitlements ([platform.prisma](file:///x:/Codes/Projects/ScaleOn_OS_management_software/database/schema/platform.prisma)):**
+3. **Plans & Feature Entitlements ([platform.prisma](file:///x:/Codes/Projects/ScaleOs_OS_management_software/database/schema/platform.prisma)):**
    Seed distinct `Feature` keys (never check plan names directly in code):
    - `crm.basic`, `crm.team_sales`, `sales.proposals_contracts`, `sales.service_catalog`, `sales.handoff`
    - `delivery.projects`, `delivery.retainers_sla`, `delivery.resource_planner`, `delivery.change_orders`
@@ -225,14 +225,14 @@ Benchmarked against **Productive, Scoro, Accelo, Ravetree, Teamwork, Float, Many
 - **Upgrade:** idempotent; running it twice must not duplicate roles.
 - **Worker:** retries with backoff, a dead-letter queue and idempotency keys on every job.
 
-### B. Permissions & RBAC ([packages/permissions](file:///x:/Codes/Projects/ScaleOn_OS_management_software/packages/permissions/src/role-templates.ts))
+### B. Permissions & RBAC ([packages/permissions](file:///x:/Codes/Projects/ScaleOs_OS_management_software/packages/permissions/src/role-templates.ts))
 - Add `solo_freelancer` role template (all core client/proposal/project/time/invoice/expense/AI/portal permissions, excluding HR/admin-bloat routes from UI nav even if owner technically retains override rights).
 - Add new permission keys for: `portal.white_label.*`, `portal.proofing.*`, `delivery.change_orders.*`, `delivery.retainers.*`, `delivery.resources.*`, `finance.tax_compliance.*`, `finance.profitability.*`, `crm.booking.*`, `crm.intake_forms.*`, `hr.contractors.*`.
 - Enforce **entitlement guard + permission guard** on every API route (`@RequireFeature(...)` + `@RequirePermissions(...)`).
 
 ### C. Web App Architecture (`apps/web`)
 - **Onboarding choice:** After signup, ask one clear question: *"How do you work?"* → **Solo Freelancer** or **Agency / Team** (creates org with matching `workspaceType`, plan, and role template; users can always hold multiple workspaces!).
-- **Dual Shell Navigation:** Split [AppShell.tsx](file:///x:/Codes/Projects/ScaleOn_OS_management_software/apps/web/src/components/AppShell.tsx) config into `FREELANCER_NAV` and `AGENCY_NAV`, selected by `activeOrg.workspaceType` and filtered by `hasFeature(...)` + `can(...)`.
+- **Dual Shell Navigation:** Split [AppShell.tsx](file:///x:/Codes/Projects/ScaleOs_OS_management_software/apps/web/src/components/AppShell.tsx) config into `FREELANCER_NAV` and `AGENCY_NAV`, selected by `activeOrg.workspaceType` and filtered by `hasFeature(...)` + `can(...)`.
 - **Shared Feature Components, Tailored Density:** Both panels share underlying components (e.g., `InvoiceEditor`, `ProposalBuilder`, `ProjectBoard`, `TimeTracker`, `ClientView`) with a `density="solo" | "agency"` prop so code isn't duplicated while UX stays genuinely tailored.
 - **Separate Route Group for Client Portal:** `apps/web/src/app/(portal)/portal/[slug]/...` with strict magic-link/client session isolation (never shares internal `AppShell`).
 - **Workspace Switcher:** Shows badge (`Solo` vs `Agency`) per workspace.
@@ -240,7 +240,7 @@ Benchmarked against **Productive, Scoro, Accelo, Ravetree, Teamwork, Float, Many
 - **Downgrade Safety:** Agency → Freelancer never deletes data; blocks downgrade while > 1 active internal member (or guides archiving/removing extras), then locks agency-only modules read-only rather than purging history.
 
 ### D. Backend Worker & Event Bus (`apps/worker`)
-Upgrade [apps/worker/src/main.ts](file:///x:/Codes/Projects/ScaleOn_OS_management_software/apps/worker/src/main.ts) from the `system.ping` stub to real queues backed by the existing `OutboxEvent` table:
+Upgrade [apps/worker/src/main.ts](file:///x:/Codes/Projects/ScaleOs_OS_management_software/apps/worker/src/main.ts) from the `system.ping` stub to real queues backed by the existing `OutboxEvent` table:
 - `outbox.dispatcher` — polls `FOR UPDATE SKIP LOCKED` → enqueues domain events idempotently.
 - `finance.reminders` — smart pre-due & overdue invoice chasing (Freelancer + Agency).
 - `finance.recurring` — auto-generate recurring invoices, retainer resets & over-service alerts.
@@ -260,7 +260,7 @@ Each phase starts only when the previous exit criteria pass. Add dates after siz
 | **0.5. Validate** | Interview 10–15 freelancers and 3–5 agencies; click-through prototype; test pricing; recruit beta users and a CA | Core loop and willingness to pay confirmed |
 | **1. Sales core + shell** | Clients, leads, services, proposals, contracts APIs; onboarding choice; both nav shells; file storage; transactional email (SPF/DKIM/DMARC); PDF rendering; worker + outbox | Proposal can be created, sent and versioned |
 | **2. Release 1: money loop** | Secure client link (view, accept, sign); deposit; simple projects and tasks; timer; change request; GST/non-GST invoices, receipt vouchers, credit notes; manual TDS entry; reminders; CSV import/export; privacy basics | Lead → Proposal → Signature → Deposit → Work → Change Request → Invoice → Payment works for 5 beta users, tax outputs CA-checked |
-| **3. Release 2 + paid launch** | Booking, intake forms, recurring invoices, retainers, expenses and receipts, tax set-aside, TDS reconciliation, multi-currency; **ScaleOn subscription billing and plan limits**; upgrade/downgrade flow | Paying users; upgrade loses no data |
+| **3. Release 2 + paid launch** | Booking, intake forms, recurring invoices, retainers, expenses and receipts, tax set-aside, TDS reconciliation, multi-currency; **ScaleOs subscription billing and plan limits**; upgrade/downgrade flow | Paying users; upgrade loses no data |
 | **4. Agency core** | CRM, handoff, delivery, timesheet approvals, basic finance, live margin; then retainers/SLA and capacity planner | 2–3 pilot agencies run a full month; margins match test data |
 | **5. Portal + HR** | White-label portal, SPOC, proofing, custom domains; HR, attendance, recruitment UI | Cross-client access tests pass |
 | **6. AI + suite** | Contract risk flags, proposal drafts, scope detector; then voice, chat/KB, marketing, workflow builder | Human confirmation on all writes; per-plan usage caps; prompt-injection tests pass |
@@ -302,7 +302,7 @@ Agency HR, marketing and chat are deliberately late: they are large and do not p
 - **Feature sprawl / bloated Freelancer UI:** Guard strictly with `FREELANCER_NAV` allowlist and hide unused fields inside shared components (`density="solo"`). Test onboarding with zero guidance.
 - **Tax / compliance liability:** Present GST, TDS, and presumptive-tax figures as **operational calculations & CA-ready exports** — not statutory filing guarantees. Allow user-editable tax rates/SAC codes and recommend CA verification.
 - **Cross-panel entitlement leaks:** Every API endpoint requires *both* `@RequirePermissions` and `@RequireFeature`; never rely on hiding sidebar links alone.
-- **AI safety & hallucinations:** Keep existing ScaleOn OS rule — AI tools execute under the caller's exact `TenantContext`, RBAC permissions, audit log, and require explicit human confirmation before sending emails, issuing invoices, or altering contracts.
+- **AI safety & hallucinations:** Keep existing ScaleOs rule — AI tools execute under the caller's exact `TenantContext`, RBAC permissions, audit log, and require explicit human confirmation before sending emails, issuing invoices, or altering contracts.
 - **Migration safety:** Keep every Prisma schema change additive/expand-only; default `workspaceType = 'agency'` for existing orgs so nothing breaks.
 
 ---

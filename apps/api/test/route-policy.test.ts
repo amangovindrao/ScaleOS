@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { describe, expect, it } from 'vitest';
-import { FEATURE_CATALOG } from '@scaleon/types';
+import { FEATURE_CATALOG } from '@scaleos/types';
 import { AppModule } from '../src/app.module';
 import {
   CORE_FEATURE_KEY,
@@ -128,6 +128,14 @@ describe('route policy (deny by default)', () => {
         'GET /system/info',
         'POST /auth/register',
         'POST /auth/login',
+        'POST /auth/mfa/verify',
+        'POST /auth/passkeys/login/options',
+        'POST /auth/passkeys/login/verify',
+        'GET /public/client-link/',
+        'POST /public/client-link/otp',
+        'POST /public/client-link/sign',
+        'POST /public/client-link/decline',
+        'POST /public/client-link/pay',
         'POST /auth/forgot-password',
         'POST /auth/reset-password',
         'GET /invitations/:token',

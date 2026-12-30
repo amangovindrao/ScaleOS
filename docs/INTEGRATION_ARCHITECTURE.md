@@ -69,7 +69,7 @@ Connectors live in `apps/api/src/modules/integrations/connectors/*` (registry pa
 
 ## 8. Outbound webhooks (org-configured)
 
-- URL must be HTTPS (except local dev allowlist), resolved IP checked against private/link-local/metadata ranges before each request (SSRF guard), 10 s timeout, max 3 retries with jitter and backoff, signature header `X-ScaleOn-Signature: t=<ts>,v1=<hmac-sha256(t + "." + body)>`, secret per endpoint/org, auto-disable after repeated failures with notification.
+- URL must be HTTPS (except local dev allowlist), resolved IP checked against private/link-local/metadata ranges before each request (SSRF guard), 10 s timeout, max 3 retries with jitter and backoff, signature header `X-ScaleOs-Signature: t=<ts>,v1=<hmac-sha256(t + "." + body)>`, secret per endpoint/org, auto-disable after repeated failures with notification.
 
 ## 9. Failure isolation
 

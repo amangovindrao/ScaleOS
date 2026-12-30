@@ -1,372 +1,450 @@
 'use client';
 
-import { useParams, useRouter } from 'next/navigation';
-import { useMemo } from 'react';
-import { buttonClassName } from '@scaleon/ui';
-import { Icon, type IconName } from '@/components/icons';
-import { useSession } from '@/components/SessionProvider';
-import { useWorkspace } from '@/components/WorkspaceProvider';
+import { useParams } from 'next/navigation';
+import { useState } from 'react';
+import { buttonClassName } from '@scaleos/ui';
+import { FollowUpPanel } from '@/components/flow/FollowUpPanel';
+import { useAccess } from '@/components/flow/access';
+import { ClientFields, validateClient, type ClientValues } from '@/components/flow/ClientForm';
 import {
-  EmptyState,
-  ErrorState,
-  LinkButton,
-  Money,
-  NoAccess,
-  PageHeader,
-  SampleDataTag,
-  Skeleton,
-  StatTile,
-  StatusBadge,
-  Tabs,
-} from '@/components/ui';
-import { SampleLoadError, useDemoState } from '@/lib/demo-state';
-import { formatShortDate, initials, plural, relativeDay } from '@/lib/format';
-import { clientMoney, type SampleActivity } from '@/lib/sample-data';
-import { sampleNow, useSampleWorld } from '@/lib/sample-store';
+  Amount,
+  ConfirmAction,
+  DialogForm,
+  Facts,
+  Gate,
+  Muted,
+  Opener,
+  Panel,
+  Prose,
+  RecordPage,
+  Row,
+  Rows,
+  TextLink,
+  joined,
+} from '@/components/flow/kit';
+import { Icon } from '@/components/icons';
+import { PageHeader, StatTile, StatusBadge, Tabs } from '@/components/ui';
+import { fetchAll, optional, patch, post } from '@/lib/flow';
+import type { Client, InvoiceRow, ProjectRow, ProposalRow } from '@/lib/flow-types';
+import { initials } from '@/lib/format';
+import { clientMoney, invoiceDisplayStatus } from '@/lib/money-path';
+import { useApi, useResource } from '@/lib/use-resource';
 
-const ACTIVITY_ICONS: Record<SampleActivity['kind'], IconName> = {
-  email: 'mail',
-  call: 'phone',
-  invoice: 'money',
-  payment: 'check',
-  proposal: 'proposals',
-  note: 'note',
-};
+const BACK = { href: '/clients', label: 'All clients' };
 
-export default function ClientDetailPage() {
-  const params = useParams<{ id: string }>();
-  const router = useRouter();
-  const { can } = useSession();
-  const { currency, locale } = useWorkspace();
-  const demo = useDemoState();
-  const world = useSampleWorld();
-  const now = sampleNow();
-  const client = world.clients.find((item) => item.id === params.id) ?? null;
+function EditClient({ client, onSaved }: { client: Client; onSaved: (client: Client) => void }) {
+  return (
+    <Opener label="Edit" icon="note">
+      {(close) => <EditClientForm client={client} onSaved={onSaved} onClose={close} />}
+    </Opener>
+  );
+}
 
-  const data = useMemo(() => {
-    if (!client) return null;
-    return {
-      money: clientMoney(world, client.id, now),
-      invoices: world.invoices
-        .filter((invoice) => invoice.clientId === client.id)
-        .sort((a, b) => b.issuedOn.localeCompare(a.issuedOn)),
-      proposals: world.proposals.filter((proposal) => proposal.clientId === client.id),
-      activity: world.activities
-        .filter((entry) => entry.clientId === client.id)
-        .sort((a, b) => b.at.localeCompare(a.at)),
-    };
-  }, [client, world, now]);
+function EditClientForm({
+  client,
+  onSaved,
+  onClose,
+}: {
+  client: Client;
+  onSaved: (client: Client) => void;
+  onClose: () => void;
+}) {
+  const initial: ClientValues = {
+    name: client.name,
+    contactName: client.contactName ?? '',
+    email: client.email ?? '',
+    phone: client.phone ?? '',
+    website: client.website ?? '',
+    industry: client.industry ?? '',
+    address: client.address ?? '',
+    notes: client.notes ?? '',
+    status: client.status === 'archived' ? 'active' : client.status,
+    gstin: client.gstin ?? '',
+    stateCode: client.stateCode ?? '',
+  };
+  const [values, setValues] = useState(initial);
+  const [isExport, setIsExport] = useState(client.isExport);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const bind = (key: keyof ClientValues & string) => ({
+    value: values[key] ?? '',
+    error: errors[key],
+    onChange: (event: { target: { value: string } }) =>
+      setValues((prev) => ({ ...prev, [key]: event.target.value })),
+  });
+  return (
+    <DialogForm
+      title="Edit client"
+      wide
+      onClose={onClose}
+      error={formError}
+      busy={busy}
+      submitLabel="Save changes"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const next = validateClient(values);
+        setErrors(next);
+        if (Object.keys(next).length > 0) return setFormError('Check the highlighted fields.');
+        setBusy(true);
+        patch<Client>(`/clients/${client.id}`, {
+          name: values.name.trim(),
+          contactName: values.contactName.trim() || null,
+          email: values.email.trim() || null,
+          phone: values.phone.trim() || null,
+          website: values.website.trim() || null,
+          industry: values.industry.trim() || null,
+          address: values.address.trim() || null,
+          notes: values.notes.trim() || null,
+          status: values.status,
+          gstin: values.gstin.trim() || null,
+          stateCode: values.stateCode.trim() || null,
+          isExport,
+        })
+          .then((saved) => {
+            onSaved(saved);
+            onClose();
+          })
+          .catch((error: unknown) =>
+            setFormError(error instanceof Error ? error.message : 'Could not save.'),
+          )
+          .finally(() => setBusy(false));
+      }}
+    >
+      <ClientFields bind={bind} isExport={isExport} onExport={setIsExport} withStatus />
+    </DialogForm>
+  );
+}
 
-  const back = { href: '/clients', label: 'All clients' };
-
-  if (!can('crm.companies.read')) {
-    return (
-      <div className="space-y-6">
-        <PageHeader title="Client" back={back} />
-        <NoAccess what="clients" role="Account & Client Manager" />
-      </div>
-    );
-  }
-
-  if (demo === 'loading') {
-    return (
-      <div className="space-y-6" role="status" aria-label="Loading client">
-        <Skeleton className="h-5 w-24" />
-        <Skeleton className="h-10 w-72" />
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-        </div>
-        <Skeleton className="h-64" />
-      </div>
-    );
-  }
-
-  if (demo === 'error') {
-    return (
-      <div className="space-y-6">
-        <PageHeader title="Client" back={back} />
-        <ErrorState
-          title="We couldn’t load this client"
-          error={new SampleLoadError()}
-          onRetry={() => router.replace(`/clients/${params.id}`)}
-        />
-      </div>
-    );
-  }
-
-  if (!client || !data) {
-    return (
-      <div className="space-y-6">
-        <PageHeader title="Client not found" back={back} />
-        <EmptyState
-          icon="clients"
-          title="We couldn’t find that client"
-          description="It may have been removed, or the link is wrong. Sample clients you added disappear when the page reloads."
-          action={<LinkButton href="/clients">See all clients</LinkButton>}
-        />
-      </div>
-    );
-  }
-
-  const contact = client.contacts[0];
-  const contactFirstName = contact?.name.split(' ')[0];
-  const owedTone = data.money.overdue > 0 ? 'overdue' : data.money.owed > 0 ? 'due' : 'neutral';
+function ClientDetail({
+  client,
+  reload,
+  setData,
+}: {
+  client: Client;
+  reload: () => void;
+  setData: (client: Client) => void;
+}) {
+  const { sees, may, currency, day } = useAccess();
+  const [now] = useState(() => new Date());
+  const related = useResource(`related-${client.id}`, async (signal) => {
+    const [invoices, proposals, projects] = await Promise.all([
+      optional(sees('invoices'), () =>
+        fetchAll<InvoiceRow>(
+          '/finance/invoices',
+          { clientId: client.id },
+          { signal, pageSize: 200 },
+        ),
+      ),
+      optional(sees('proposals'), () =>
+        fetchAll<ProposalRow>('/proposals', { clientId: client.id }, { signal }),
+      ),
+      optional(sees('projects'), () =>
+        fetchAll<ProjectRow>('/projects', { clientId: client.id }, { signal }),
+      ),
+    ]);
+    return { invoices, proposals, projects };
+  });
+  const invoices = related.data?.invoices ?? null;
+  const money = invoices ? clientMoney(invoices, client.id, currency, now) : null;
+  const openProjects = related.data?.projects?.filter(
+    (project) => !['completed', 'cancelled', 'archived'].includes(project.status),
+  );
+  const firstName = client.contactName?.split(' ')[0];
 
   const overview = (
     <div className="grid gap-6 lg:grid-cols-5">
-      <section aria-labelledby="contacts-heading" className="lg:col-span-3">
-        <h2 id="contacts-heading" className="text-lg font-semibold text-text">
-          Contacts
-        </h2>
-        {client.contacts.length === 0 ? (
-          <p className="mt-3 rounded-lg border border-dashed border-border-strong/70 px-4 py-6 text-center text-sm text-text-muted">
-            No contacts yet.
-          </p>
-        ) : (
-          <ul className="mt-3 divide-y divide-border rounded-lg border border-border bg-surface">
-            {client.contacts.map((person) => (
-              <li
-                key={person.id}
-                className="flex flex-col gap-1 p-4 sm:flex-row sm:items-center sm:gap-3"
+      <div className="space-y-6 lg:col-span-3">
+        <Panel title="Contact">
+          {client.contactName || client.email || client.phone ? (
+            <div className="flex items-start gap-3">
+              <span
+                aria-hidden="true"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-primary"
               >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-primary"
+                {initials(client.contactName ?? client.name)}
+              </span>
+              <div className="min-w-0 space-y-1">
+                <p className="font-semibold text-text">{client.contactName ?? 'Main contact'}</p>
+                {client.email ? (
+                  <a
+                    href={`mailto:${client.email}`}
+                    className="flex min-h-11 items-center gap-1.5 break-all text-sm font-medium text-primary hover:underline sm:min-h-0"
                   >
-                    {initials(person.name)}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="font-semibold text-text">{person.name}</p>
-                    <p className="text-sm text-text-muted">{person.role}</p>
-                  </div>
-                </div>
-                <div className="flex flex-col text-sm sm:flex-row sm:flex-wrap sm:gap-x-4 sm:gap-y-1">
-                  {person.email ? (
-                    <a
-                      href={`mailto:${person.email}`}
-                      className="inline-flex min-h-11 items-center gap-1.5 break-all font-medium text-primary hover:underline sm:min-h-0"
-                    >
-                      <Icon name="mail" className="h-4 w-4 shrink-0" />
-                      {person.email}
-                    </a>
-                  ) : null}
-                  {person.phone ? (
-                    <a
-                      href={`tel:${person.phone.replace(/\s+/g, '')}`}
-                      className="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary hover:underline sm:min-h-0"
-                    >
-                      <Icon name="phone" className="h-4 w-4 shrink-0" />
-                      {person.phone}
-                    </a>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <section aria-labelledby="notes-heading" className="lg:col-span-2">
-        <h2 id="notes-heading" className="text-lg font-semibold text-text">
-          Notes
-        </h2>
-        <p className="mt-3 rounded-lg border border-border bg-surface p-4 text-sm text-text">
-          {client.notes ?? 'No notes yet.'}
-        </p>
-      </section>
-    </div>
-  );
-
-  const money = (
-    <div className="space-y-8">
-      <section aria-labelledby="invoices-heading">
-        <h2 id="invoices-heading" className="text-lg font-semibold text-text">
-          Invoices
-        </h2>
-        {data.invoices.length === 0 ? (
-          <p className="mt-3 rounded-lg border border-dashed border-border-strong/70 px-4 py-6 text-center text-sm text-text-muted">
-            No invoices for this client yet.
-          </p>
-        ) : (
-          <div className="mt-3 overflow-hidden rounded-lg border border-border bg-surface">
-            <table className="w-full text-left text-sm">
-              <caption className="sr-only">Invoices for {client.name}</caption>
-              <thead className="bg-surface-subtle text-xs font-semibold uppercase tracking-wider text-text-muted">
-                <tr>
-                  <th scope="col" className="px-4 py-3">
-                    Invoice
-                  </th>
-                  <th scope="col" className="hidden px-4 py-3 sm:table-cell">
-                    Sent
-                  </th>
-                  <th scope="col" className="hidden px-4 py-3 sm:table-cell">
-                    Due
-                  </th>
-                  <th scope="col" className="px-4 py-3 text-right">
-                    Amount
-                  </th>
-                  <th scope="col" className="px-4 py-3">
-                    Status
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {data.invoices.map((invoice) => (
-                  <tr key={invoice.id}>
-                    <td className="px-4 py-3 font-semibold text-text">{invoice.number}</td>
-                    <td className="hidden px-4 py-3 text-text-muted sm:table-cell">
-                      {formatShortDate(invoice.issuedOn, locale)}
-                    </td>
-                    <td className="hidden px-4 py-3 text-text-muted sm:table-cell">
-                      {formatShortDate(invoice.dueOn, locale)}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <Money
-                        amount={invoice.amount}
-                        currency={currency}
-                        locale={locale}
-                        className="font-semibold text-text"
-                      />
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={invoice.status} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-      <section aria-labelledby="proposals-heading">
-        <h2 id="proposals-heading" className="text-lg font-semibold text-text">
-          Proposals
-        </h2>
-        {data.proposals.length === 0 ? (
-          <p className="mt-3 rounded-lg border border-dashed border-border-strong/70 px-4 py-6 text-center text-sm text-text-muted">
-            No proposals for this client yet.
-          </p>
-        ) : (
-          <ul className="mt-3 divide-y divide-border rounded-lg border border-border bg-surface">
-            {data.proposals.map((proposal) => (
-              <li
-                key={proposal.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-              >
-                <div className="min-w-0">
-                  <p className="font-semibold text-text">{proposal.title}</p>
-                  <p className="text-xs text-text-muted">
-                    {proposal.status === 'signed' && proposal.signedOn
-                      ? `Signed ${relativeDay(new Date(proposal.signedOn), now)}`
-                      : `Sent ${relativeDay(new Date(proposal.sentOn), now)}`}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <StatusBadge status={proposal.status} />
-                  <Money
-                    amount={proposal.amount}
-                    currency={currency}
-                    locale={locale}
-                    className="font-semibold text-text"
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
-  );
-
-  const activity =
-    data.activity.length === 0 ? (
-      <p className="rounded-lg border border-dashed border-border-strong/70 px-4 py-6 text-center text-sm text-text-muted">
-        Nothing has happened with this client yet.
-      </p>
-    ) : (
-      <ol className="space-y-1">
-        {data.activity.map((entry) => (
-          <li key={entry.id} className="flex items-start gap-3 rounded-lg px-2 py-2.5">
-            <span
-              aria-hidden="true"
-              className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-text-muted"
-            >
-              <Icon name={ACTIVITY_ICONS[entry.kind]} className="h-4 w-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm text-text">{entry.text}</p>
-              <p className="text-xs text-text-muted">
-                <time dateTime={entry.at}>{relativeDay(new Date(entry.at), now)}</time>
-              </p>
+                    <Icon name="mail" className="h-4 w-4 shrink-0" />
+                    {client.email}
+                  </a>
+                ) : null}
+                {client.phone ? (
+                  <a
+                    href={`tel:${client.phone.replace(/\s+/g, '')}`}
+                    className="flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline sm:min-h-0"
+                  >
+                    <Icon name="phone" className="h-4 w-4 shrink-0" />
+                    {client.phone}
+                  </a>
+                ) : null}
+              </div>
             </div>
-          </li>
-        ))}
-      </ol>
-    );
+          ) : (
+            <Muted>No contact details yet.</Muted>
+          )}
+        </Panel>
+        <Panel title="Billing details">
+          <Facts
+            items={[
+              ['Address', client.address ?? '—'],
+              ['GSTIN', client.gstin ?? '—'],
+              ['State code', client.stateCode ?? '—'],
+              ['Export client', client.isExport ? 'Yes' : 'No'],
+              ['Website', client.website ?? '—'],
+              ['Client since', day(client.createdAt)],
+            ]}
+          />
+        </Panel>
+      </div>
+      <div className="lg:col-span-2">
+        <FollowUpPanel
+          kind="client"
+          id={client.id}
+          assignedToUserId={client.assignedToUserId}
+          nextFollowUpAt={client.nextFollowUpAt}
+          note={client.followUpNote}
+          status={client.status}
+          canEdit={may('clients', 'crm.companies.update')}
+          onSaved={reload}
+        />
+        <Panel title="Notes">
+          {client.notes ? <Prose>{client.notes}</Prose> : <Muted>No notes yet.</Muted>}
+        </Panel>
+      </div>
+    </div>
+  );
+
+  const moneyTab = (
+    <div className="space-y-6">
+      <Panel title="Invoices" flush>
+        {!invoices ? (
+          <div className="p-4">
+            <Muted>Invoices aren’t available to you.</Muted>
+          </div>
+        ) : invoices.length === 0 ? (
+          <div className="p-4">
+            <Muted>No invoices for this client yet.</Muted>
+          </div>
+        ) : (
+          <Rows label={`Invoices for ${client.name}`}>
+            {invoices.map((invoice) => (
+              <Row
+                key={invoice.id}
+                title={invoice.invoiceNumber}
+                href={`/money/${invoice.id}`}
+                meta={joined(`Issued ${day(invoice.issueDate)}`, `Due ${day(invoice.dueDate)}`)}
+                aside={
+                  <>
+                    <Amount
+                      value={invoice.total}
+                      currency={invoice.currency}
+                      className="font-semibold text-text"
+                    />
+                    <StatusBadge status={invoiceDisplayStatus(invoice, now)} />
+                  </>
+                }
+              />
+            ))}
+          </Rows>
+        )}
+      </Panel>
+      <Panel title="Proposals" flush>
+        {!related.data?.proposals ? (
+          <div className="p-4">
+            <Muted>Proposals aren’t available to you.</Muted>
+          </div>
+        ) : related.data.proposals.length === 0 ? (
+          <div className="p-4">
+            <Muted>No proposals for this client yet.</Muted>
+          </div>
+        ) : (
+          <Rows label="Proposals">
+            {related.data.proposals.map((proposal) => (
+              <Row
+                key={proposal.id}
+                title={proposal.title}
+                href={`/proposals/${proposal.id}`}
+                meta={joined(
+                  proposal.number,
+                  proposal.acceptedAt
+                    ? `Signed ${day(proposal.acceptedAt)}`
+                    : proposal.sentAt
+                      ? `Sent ${day(proposal.sentAt)}`
+                      : null,
+                )}
+                aside={
+                  <>
+                    <Amount
+                      value={proposal.total}
+                      currency={proposal.currency}
+                      className="font-semibold text-text"
+                    />
+                    <StatusBadge status={proposal.status} />
+                  </>
+                }
+              />
+            ))}
+          </Rows>
+        )}
+      </Panel>
+    </div>
+  );
+
+  const work = (
+    <Panel title="Projects" flush>
+      {!related.data?.projects ? (
+        <div className="p-4">
+          <Muted>Projects aren’t available to you.</Muted>
+        </div>
+      ) : related.data.projects.length === 0 ? (
+        <div className="p-4">
+          <Muted>No projects for this client yet.</Muted>
+        </div>
+      ) : (
+        <Rows label="Projects">
+          {related.data.projects.map((project) => (
+            <Row
+              key={project.id}
+              title={project.name}
+              href={`/projects/${project.id}`}
+              meta={joined(
+                project.code,
+                `${project.progress.completedTasks} of ${project.progress.totalTasks} tasks done`,
+              )}
+              aside={<StatusBadge status={project.status} />}
+            />
+          ))}
+        </Rows>
+      )}
+    </Panel>
+  );
 
   return (
     <div className="space-y-8">
       <PageHeader
-        back={back}
+        back={BACK}
         title={client.name}
-        meta={
+        meta={<StatusBadge status={client.archivedAt ? 'archived' : client.status} />}
+        description={joined(client.industry, `Client since ${day(client.createdAt)}`)}
+        actions={
           <>
-            <StatusBadge status={client.status} />
-            <SampleDataTag />
+            {client.email ? (
+              <a href={`mailto:${client.email}`} className={buttonClassName()}>
+                <Icon name="mail" className="h-4 w-4" />
+                Email {firstName ?? 'client'}
+              </a>
+            ) : null}
+            {may('clients', 'crm.companies.update') && !client.archivedAt ? (
+              <EditClient client={client} onSaved={setData} />
+            ) : null}
+            {may('clients', 'crm.companies.delete') ? (
+              client.archivedAt ? (
+                <ConfirmAction
+                  label="Restore"
+                  title="Restore this client?"
+                  message="They’ll show up in your client list again."
+                  onConfirm={async () => {
+                    await post(`/clients/${client.id}/restore`);
+                    reload();
+                  }}
+                />
+              ) : (
+                <ConfirmAction
+                  label="Archive"
+                  title="Archive this client?"
+                  message="Archived clients are hidden from lists and can’t receive new work. You can restore them later."
+                  danger
+                  onConfirm={async () => {
+                    await post(`/clients/${client.id}/archive`);
+                    reload();
+                  }}
+                />
+              )
+            ) : null}
           </>
         }
-        description={`${client.industry} · ${client.city} · Client since ${formatShortDate(client.since, locale)}`}
-        actions={
-          contact?.email ? (
-            <a href={`mailto:${contact.email}`} className={buttonClassName()}>
-              <Icon name="mail" className="h-4 w-4" />
-              Email {contactFirstName}
-            </a>
-          ) : null
-        }
       />
+
+      {client.archivedAt ? (
+        <p
+          role="status"
+          className="rounded-md border border-border bg-surface-subtle px-4 py-3 text-sm text-text-muted"
+        >
+          This client is archived.
+        </p>
+      ) : null}
 
       <section aria-label="Summary" className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatTile
           label="Owes you"
-          tone={owedTone}
-          value={<Money amount={data.money.owed} currency={currency} locale={locale} />}
+          tone={
+            money && money.overdue > 0n ? 'overdue' : money && money.owed > 0n ? 'due' : 'neutral'
+          }
+          value={money ? <Amount value={money.owed} /> : '—'}
           hint={
-            data.money.overdue > 0 ? (
+            money && money.overdue > 0n ? (
               <span className="font-semibold text-overdue">
-                Includes <Money amount={data.money.overdue} currency={currency} locale={locale} />{' '}
-                overdue
+                Includes <Amount value={money.overdue} /> overdue
               </span>
-            ) : (
+            ) : money ? (
               'Nothing overdue'
+            ) : (
+              'Invoices aren’t available to you'
             )
           }
         />
         <StatTile
           label="Paid in the last 12 months"
           tone="paid"
-          value={<Money amount={data.money.paidLast12Months} currency={currency} locale={locale} />}
+          value={money ? <Amount value={money.paidLast12Months} /> : '—'}
         />
         <div className="col-span-2 sm:col-span-1">
           <StatTile
             label="Open projects"
             tone="primary"
-            value={<span className="tabular-nums">{client.openProjects}</span>}
-            hint={plural(data.proposals.length, 'proposal')}
+            value={<span className="tabular-nums">{openProjects ? openProjects.length : '—'}</span>}
+            hint={
+              related.data?.proposals ? `${related.data.proposals.length} proposals` : undefined
+            }
           />
         </div>
       </section>
+
+      {client.sourceLeadId ? (
+        <p className="text-sm text-text-muted">
+          Came from a <TextLink href="/leads">lead</TextLink>.
+        </p>
+      ) : null}
 
       <Tabs
         label="Client details"
         tabs={[
           { id: 'overview', label: 'Overview', content: overview },
-          { id: 'money', label: 'Money', content: money },
-          { id: 'activity', label: 'Activity', content: activity },
+          { id: 'money', label: 'Money', content: moneyTab },
+          { id: 'work', label: 'Work', content: work },
         ]}
       />
     </div>
+  );
+}
+
+export default function ClientDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const resource = useApi<Client>(`/clients/${encodeURIComponent(id)}`);
+  return (
+    <Gate area="clients" title="Client" back={BACK}>
+      <RecordPage resource={resource} noun="client" back={BACK}>
+        {(client) => (
+          <ClientDetail client={client} reload={resource.reload} setData={resource.setData} />
+        )}
+      </RecordPage>
+    </Gate>
   );
 }

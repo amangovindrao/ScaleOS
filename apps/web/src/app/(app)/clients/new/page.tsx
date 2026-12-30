@@ -1,98 +1,77 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
-import { Alert, Button, Input } from '@scaleon/ui';
-import { useSession } from '@/components/SessionProvider';
-import { LinkButton, NoAccess, PageHeader } from '@/components/ui';
-import { isEmail } from '@/lib/onboarding';
-import { addSampleClient } from '@/lib/sample-store';
+import { useState } from 'react';
+import { useAccess } from '@/components/flow/access';
+import { ClientFields, EMPTY_CLIENT, validateClient } from '@/components/flow/ClientForm';
+import { FormPage, Gate, Panel, useForm } from '@/components/flow/kit';
+import { PageHeader } from '@/components/ui';
+import { post } from '@/lib/flow';
+import type { Client } from '@/lib/flow-types';
+
+const BACK = { href: '/clients', label: 'All clients' };
+
+function NewClient() {
+  const router = useRouter();
+  const form = useForm(EMPTY_CLIENT);
+  const [isExport, setIsExport] = useState(false);
+  const onSubmit = form.submit(
+    () => validateClient(form.values),
+    async () => {
+      const v = form.values;
+      const client = await post<Client>('/clients', {
+        name: v.name.trim(),
+        contactName: v.contactName.trim() || null,
+        email: v.email.trim() || null,
+        phone: v.phone.trim() || null,
+        website: v.website.trim() || null,
+        industry: v.industry.trim() || null,
+        address: v.address.trim() || null,
+        notes: v.notes.trim() || null,
+        gstin: v.gstin.trim() || null,
+        stateCode: v.stateCode.trim() || null,
+        isExport,
+      });
+      router.push(`/clients/${client.id}`);
+    },
+  );
+  return (
+    <FormPage
+      onSubmit={onSubmit}
+      error={form.formError}
+      busy={form.busy}
+      submitLabel="Add client"
+      cancelHref="/clients"
+    >
+      <Panel title="Client details">
+        <ClientFields bind={form.bind} isExport={isExport} onExport={setIsExport} />
+      </Panel>
+    </FormPage>
+  );
+}
 
 export default function NewClientPage() {
-  const router = useRouter();
-  const { can } = useSession();
-  const [form, setForm] = useState({ name: '', contactName: '', email: '', phone: '' });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const back = { href: '/clients', label: 'All clients' };
-
-  if (!can('crm.companies.create')) {
-    return (
-      <div className="space-y-6">
-        <PageHeader title="Add a client" back={back} />
-        <NoAccess what="adding clients" role="Account & Client Manager" />
-      </div>
-    );
-  }
-
-  const set = (key: keyof typeof form) => (value: string) =>
-    setForm((prev) => ({ ...prev, [key]: value }));
-
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    const next: Record<string, string> = {};
-    if (form.name.trim().length < 2) next.name = 'Enter the client’s name (at least 2 characters).';
-    if (form.email.trim() && !isEmail(form.email))
-      next.email = 'Enter a full email address, like priya@company.com.';
-    setErrors(next);
-    if (Object.keys(next).length > 0) return;
-    const client = addSampleClient(form);
-    router.push(`/clients/${client.id}`);
-  };
-
+  const { may } = useAccess();
   return (
     <div className="max-w-2xl space-y-6">
       <PageHeader
         title="Add a client"
-        back={back}
+        back={BACK}
         description="Just the basics for now. You can add more later."
       />
-      <Alert variant="info" title="Sample mode">
-        Client records aren’t connected yet, so this client is kept only until you reload the page.
-      </Alert>
-      <form
-        onSubmit={onSubmit}
-        noValidate
-        className="space-y-5 rounded-xl border border-border bg-surface p-5 shadow-e1 sm:p-6"
-      >
-        <Input
-          label="Client or company name"
-          required
-          autoComplete="organization"
-          value={form.name}
-          onChange={(event) => set('name')(event.target.value)}
-          error={errors.name}
-        />
-        <Input
-          label="Main contact (optional)"
-          autoComplete="name"
-          value={form.contactName}
-          onChange={(event) => set('contactName')(event.target.value)}
-          hint="The person you talk to most."
-        />
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Input
-            label="Email (optional)"
-            type="email"
-            autoComplete="email"
-            value={form.email}
-            onChange={(event) => set('email')(event.target.value)}
-            error={errors.email}
-          />
-          <Input
-            label="Phone (optional)"
-            type="tel"
-            autoComplete="tel"
-            value={form.phone}
-            onChange={(event) => set('phone')(event.target.value)}
-          />
-        </div>
-        <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
-          <LinkButton href="/clients" variant="secondary">
-            Cancel
-          </LinkButton>
-          <Button type="submit">Add client</Button>
-        </div>
-      </form>
+      {may('clients', 'crm.companies.create') ? (
+        <NewClient />
+      ) : (
+        <Gate
+          area="clients"
+          permission="crm.companies.create"
+          what="adding clients"
+          title="Add a client"
+          back={BACK}
+        >
+          {null}
+        </Gate>
+      )}
     </div>
   );
 }

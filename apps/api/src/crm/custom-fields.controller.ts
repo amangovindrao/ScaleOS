@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { CustomFieldsService } from './custom-fields.service';
-import { FEATURES } from '@scaleon/types';
+import { FEATURES } from '@scaleos/types';
 
 const fieldTypes = z.enum(['text', 'textarea', 'number', 'date', 'boolean', 'select', 'multi_select', 'email', 'phone', 'url']);
 

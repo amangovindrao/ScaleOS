@@ -1,6 +1,6 @@
 import pino, { type Logger } from 'pino';
 
-export function createLogger(level: string, name = 'scaleon-worker'): Logger {
+export function createLogger(level: string, name = 'scaleos-worker'): Logger {
   return pino({
     name,
     level,

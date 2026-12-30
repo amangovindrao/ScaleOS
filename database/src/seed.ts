@@ -4,9 +4,9 @@ import {
   expandRoleTemplate,
   type PermissionDefinition,
   type RoleTemplate,
-} from '@scaleon/permissions';
+} from '@scaleos/permissions';
 import type { DatabaseClient } from './client';
-import { FEATURE_CATALOG } from '@scaleon/types';
+import { FEATURE_CATALOG } from '@scaleos/types';
 import { PLAN_CATALOG } from './plan-catalog';
 import { SystemCatalog, type FeatureSeed } from './system-catalog';
 import { asPlatformClient, withPlatformAccess, type TenantTransaction } from './tenant';
@@ -188,7 +188,7 @@ export async function seedDatabase(
   const platformRoles = options.platformRoles ?? PLATFORM_ROLE_TEMPLATES;
   const features = options.features ?? SystemCatalog.features;
 
-  // Seeds run as the owner login, which the migration makes a member of scaleon_rls_bypass.
+  // Seeds run as the owner login, which the migration makes a member of scaleos_rls_bypass.
   return withPlatformAccess(asPlatformClient(client), async (tx) => {
     const permissionIds = await seedPermissions(tx, permissions);
 

@@ -4,18 +4,18 @@ import {
   withTenant,
   type DatabaseClient,
   type TenantTransaction,
-} from '@scaleon/database';
-import { AppError, ForbiddenError, NotFoundError, ValidationError } from '@scaleon/shared';
+} from '@scaleos/database';
+import { AppError, ForbiddenError, NotFoundError, ValidationError } from '@scaleos/shared';
 import { AuditService } from '../audit/audit.service';
 import { getAuthConfig } from '../auth/auth-config';
-import { normalizeEmail } from '../auth/auth.service';
+import { exactEmail, normalizeEmail } from '../auth/auth.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { generateToken, hashToken } from '../auth/crypto';
 import { EmailService, type EmailDeliveryResult } from '../auth/email.service';
 import { markInvitationRevoked, touchInvitationSent } from '../common/sql-extensions';
 import { DB_CLIENT, PLATFORM_DB_CLIENT, type PlatformDatabaseClient } from '../database/database.service';
 import { FeatureService } from '../features/feature.service';
-import { LIMITS } from '@scaleon/types';
+import { LIMITS } from '@scaleos/types';
 
 export interface MemberRoleView {
   id: string;
@@ -279,7 +279,7 @@ export class MembersService {
           organizationId,
           deletedAt: null,
           status: { in: ['active', 'suspended'] },
-          user: { email: { equals: email, mode: 'insensitive' } },
+          user: { email: exactEmail(email) },
         },
         select: { id: true },
       });
@@ -287,7 +287,7 @@ export class MembersService {
         throw new AppError('CONFLICT', 409, 'This person is already a member of the organization.');
       }
       const pending = await tx.organizationInvitation.findFirst({
-        where: { organizationId, email: { equals: email, mode: 'insensitive' }, status: 'pending' },
+        where: { organizationId, email: exactEmail(email), status: 'pending' },
         select: { id: true },
       });
       if (pending) {
@@ -342,9 +342,9 @@ export class MembersService {
     const invitationUrl = `${config.webUrl}/accept-invitation?token=${encodeURIComponent(token)}`;
     const delivery = await this.email.send({
       to: email,
-      subject: `You have been invited to ${organization?.name ?? 'a ScaleOn OS organization'}`,
-      text: `You have been invited to join ${organization?.name ?? 'an organization'} on ScaleOn OS.\nAccept the invitation: ${invitationUrl}\nThis invitation expires on ${expiresAt.toISOString()}.`,
-      html: `<p>You have been invited to join <strong>${escapeHtml(organization?.name ?? 'an organization')}</strong> on ScaleOn OS.</p><p><a href="${invitationUrl}">Accept the invitation</a></p><p>This invitation expires on ${expiresAt.toLocaleString('en-IN', { timeZone: 'UTC' })} (UTC).</p>${input.message ? `<p>Message from the inviter: ${escapeHtml(input.message)}</p>` : ''}`,
+      subject: `You have been invited to ${organization?.name ?? 'a ScaleOs organization'}`,
+      text: `You have been invited to join ${organization?.name ?? 'an organization'} on ScaleOs.\nAccept the invitation: ${invitationUrl}\nThis invitation expires on ${expiresAt.toISOString()}.`,
+      html: `<p>You have been invited to join <strong>${escapeHtml(organization?.name ?? 'an organization')}</strong> on ScaleOs.</p><p><a href="${invitationUrl}">Accept the invitation</a></p><p>This invitation expires on ${expiresAt.toLocaleString('en-IN', { timeZone: 'UTC' })} (UTC).</p>${input.message ? `<p>Message from the inviter: ${escapeHtml(input.message)}</p>` : ''}`,
     });
 
     if (!delivery.delivered && config.devReturnTokens) {
@@ -467,9 +467,9 @@ export class MembersService {
     const invitationUrl = `${config.webUrl}/accept-invitation?token=${encodeURIComponent(token)}`;
     const delivery = await this.email.send({
       to: invitation.email,
-      subject: `Reminder: invitation to ${organization?.name ?? 'a ScaleOn OS organization'}`,
-      text: `You have been invited to join ${organization?.name ?? 'an organization'} on ScaleOn OS.\nAccept the invitation: ${invitationUrl}\nThis invitation expires on ${expiresAt.toISOString()}.`,
-      html: `<p>You have been invited to join <strong>${escapeHtml(organization?.name ?? 'an organization')}</strong> on ScaleOn OS.</p><p><a href="${invitationUrl}">Accept the invitation</a></p><p>This invitation expires on ${expiresAt.toLocaleString('en-IN', { timeZone: 'UTC' })} (UTC).</p>`,
+      subject: `Reminder: invitation to ${organization?.name ?? 'a ScaleOs organization'}`,
+      text: `You have been invited to join ${organization?.name ?? 'an organization'} on ScaleOs.\nAccept the invitation: ${invitationUrl}\nThis invitation expires on ${expiresAt.toISOString()}.`,
+      html: `<p>You have been invited to join <strong>${escapeHtml(organization?.name ?? 'an organization')}</strong> on ScaleOs.</p><p><a href="${invitationUrl}">Accept the invitation</a></p><p>This invitation expires on ${expiresAt.toLocaleString('en-IN', { timeZone: 'UTC' })} (UTC).</p>`,
     });
     if (!delivery.delivered && config.devReturnTokens) {
       return { emailDelivery: delivery, expiresAt: expiresAt.toISOString(), devInvitationUrl: invitationUrl };

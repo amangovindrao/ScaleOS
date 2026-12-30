@@ -355,6 +355,8 @@ model Intern {
   leaveBalances      LeaveBalance[]
   performanceReviews PerformanceReview[]
   trainingProgress   TrainingProgress[]
+  assignments        InternAssignment[]
+  checkIns           InternCheckIn[]
 
   @@unique([organizationId, internCode])
   @@index([organizationId, status, archivedAt])
@@ -976,4 +978,53 @@ model HrChecklistItem {
 
   @@index([organizationId, checklistId, sortOrder])
   @@map("hr_checklist_items")
+}
+
+model InternAssignment {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  internId       String    @map("intern_id") @db.Uuid
+  title          String    @db.VarChar(200)
+  description    String    @db.VarChar(4000)
+  dueAt          DateTime? @map("due_at") @db.Timestamptz(6)
+  status         String    @default("assigned") @db.VarChar(20)
+  createdBy      String    @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  intern      Intern             @relation(fields: [internId], references: [id], onDelete: Cascade)
+  submissions InternSubmission[]
+
+  @@index([organizationId, internId, status])
+  @@map("intern_assignments")
+}
+
+model InternSubmission {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  assignmentId   String   @map("assignment_id") @db.Uuid
+  internId       String   @map("intern_id") @db.Uuid
+  body           String   @db.VarChar(8000)
+  feedback       String?  @db.VarChar(2000)
+  score          Int?
+  submittedAt    DateTime @default(now()) @map("submitted_at") @db.Timestamptz(6)
+
+  assignment InternAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, assignmentId])
+  @@map("intern_submissions")
+}
+
+model InternCheckIn {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  internId       String   @map("intern_id") @db.Uuid
+  note           String   @db.VarChar(1000)
+  workedOn       String?  @map("worked_on") @db.VarChar(400)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  intern Intern @relation(fields: [internId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, internId, createdAt])
+  @@map("intern_check_ins")
 }

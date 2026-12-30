@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { DatabaseClient, LeadCustomField, PipelineStage, Prisma } from '@scaleon/database';
-import { ValidationError } from '@scaleon/shared';
+import type { DatabaseClient, LeadCustomField, PipelineStage, Prisma } from '@scaleos/database';
+import { ValidationError } from '@scaleos/shared';
 import { AuditService } from '../audit/audit.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { DB_CLIENT } from '../database/database.service';

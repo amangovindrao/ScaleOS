@@ -20,3 +20,5 @@ paths = [
   '''apps/web/public/fonts/''',
   '''docs/screenshots/''',
 ]
+# Deliberately wrong password used by the login rate-limit test.
+regexes = ['''^Wrong-Passw0rd$''']

@@ -5,13 +5,13 @@ import type {
   TaskPriority,
   TaskStatus,
   TenantTransaction,
-} from '@scaleon/database';
+} from '@scaleos/database';
 import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
   ValidationError,
-} from '@scaleon/shared';
+} from '@scaleos/shared';
 import { AuditService } from '../audit/audit.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { DB_CLIENT } from '../database/database.service';
@@ -559,6 +559,9 @@ export class TasksService {
   ) {
     return withDeliveryTenant(this.db, auth, async (tx, organizationId) => {
       await assertTaskVisible(tx, auth, taskId, organizationId);
+      if (auth.memberType === 'client' && input.visibility && input.visibility !== 'client_visible') {
+        throw new ForbiddenError('Clients can only post comments visible to clients');
+      }
       if (input.visibility === 'management_private' && !canManageProjects(auth)) {
         throw new ForbiddenError('Only managers can post management-private comments');
       }
@@ -569,7 +572,7 @@ export class TasksService {
           authorUserId: auth.user.id,
           parentCommentId: input.parentCommentId ?? null,
           body: input.body.trim(),
-          visibility: input.visibility ?? 'internal',
+          visibility: input.visibility ?? (auth.memberType === 'client' ? 'client_visible' : 'internal'),
           mentionedUserIds: [...new Set(input.mentionedUserIds ?? [])],
         },
       });
@@ -754,6 +757,7 @@ export class TasksService {
   listActivity(auth: AuthContext, taskId: string) {
     return withDeliveryTenant(this.db, auth, async (tx, organizationId) => {
       await assertTaskVisible(tx, auth, taskId, organizationId);
+      if (auth.memberType === 'client') return [];
       return tx.taskActivity.findMany({ where: { organizationId, taskId }, orderBy: { createdAt: 'desc' }, take: 100 });
     });
   }

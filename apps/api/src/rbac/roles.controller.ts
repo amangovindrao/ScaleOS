@@ -4,7 +4,7 @@ import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { CurrentAuth, CurrentMeta, RequirePermissions, CoreFeature, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { RolesService } from './roles.service';
-import { FEATURES } from '@scaleon/types';
+import { FEATURES } from '@scaleos/types';
 
 const createRoleSchema = z.object({
   name: z.string().trim().min(2, 'Role name is required').max(120),

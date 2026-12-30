@@ -1,7 +1,25 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { FinanceInvoiceStatus, Prisma, TenantTransaction } from '@scaleon/database';
-import type { DatabaseClient } from '@scaleon/database';
-import { ConflictError, NotFoundError, ValidationError } from '@scaleon/shared';
+import type { FinanceInvoiceStatus, Prisma, TenantTransaction } from '@scaleos/database';
+import type { DatabaseClient } from '@scaleos/database';
+import { randomBytes } from 'node:crypto';
+import { enqueueJob } from '@scaleos/database';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@scaleos/shared';
+import { FEATURES } from '@scaleos/types';
+import { FeatureService } from '../features/feature.service';
+import {
+  applyDeposit,
+  freezeTaxDetail,
+  lockKey,
+  nextFiscalNumber,
+  priceGstLines,
+  recalculateInvoice,
+  recordTds,
+  releaseInvoiceSources,
+  saveTaxDetail,
+  storedTaxLines,
+  taxContext,
+  workspaceToday,
+} from './tax-store';
 import { AuditService } from '../audit/audit.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { DB_CLIENT } from '../database/database.service';
@@ -12,7 +30,6 @@ import {
   computeLineTotals,
   formatCents,
   invoiceBalance,
-  invoiceStatusFromBalance,
   refundableAmount,
   toCents,
 } from './finance-logic';
@@ -38,6 +55,8 @@ export interface InvoiceLineRequest {
   taxName?: string | null;
   taxInclusive?: boolean;
   sortOrder?: number;
+  taxRuleKey?: string | null;
+  sacCode?: string | null;
 }
 
 export interface InvoiceCreateRequest {
@@ -55,7 +74,13 @@ export interface InvoiceCreateRequest {
   notes?: string | null;
   terms?: string | null;
   internalNotes?: string | null;
+  taxRegime?: 'gst' | 'non_gst';
   lines: InvoiceLineRequest[];
+}
+
+export interface InvoiceSource {
+  sourceType: string;
+  sourceId: string;
 }
 
 export interface InvoiceListQuery {
@@ -81,6 +106,8 @@ export interface PaymentRequest {
   referenceNumber?: string | null;
   paymentDate?: string;
   notes?: string | null;
+  tds?: { ruleKey: string; amount: number | string } | null;
+  idempotencyKey?: string;
 }
 
 function mapLines(
@@ -92,15 +119,35 @@ function mapLines(
   return lines.map((line) => {
     const taxInclusive = line.taxInclusive ?? defaults.taxInclusive;
     const taxRate = line.taxRatePercent ?? resolveTaxRate?.(line) ?? 0;
-    const computed = computeLineTotals({
-      quantity: line.quantity,
-      unitPrice: line.unitPrice,
-      discountPercent: line.discountPercent ?? 0,
-      taxRatePercent: taxRate,
-      taxInclusive,
-    });
+    let computed: ReturnType<typeof computeLineTotals>;
+    try {
+      computed = computeLineTotals({
+        quantity: line.quantity,
+        unitPrice: line.unitPrice,
+        discountPercent: line.discountPercent ?? 0,
+        taxRatePercent: taxRate,
+        taxInclusive,
+      });
+    } catch (error) {
+      throw new ValidationError(error instanceof Error ? error.message : 'Invalid line item');
+    }
     return { computed, line, taxInclusive, taxRate };
   });
+}
+
+/** Totals must use the same resolved tax settings as the lines. */
+function totalsOf(mapped: ReturnType<typeof mapLines>) {
+  return computeInvoiceTotals(
+    mapped.map((entry) => ({ ...entry.line, taxInclusive: entry.taxInclusive, taxRatePercent: entry.taxRate })),
+  );
+}
+
+function cents(value: number | string): bigint {
+  try {
+    return toCents(value);
+  } catch {
+    throw new ValidationError('Enter a valid amount');
+  }
 }
 
 @Injectable()
@@ -108,7 +155,40 @@ export class BillingService {
   constructor(
     @Inject(DB_CLIENT) private readonly db: DatabaseClient,
     private readonly audit: AuditService,
+    private readonly features: FeatureService,
   ) {}
+
+  /** Prices lines. GST applies when asked for, or by default when the workspace has a default GST rule. */
+  private async priceLines(
+    tx: TenantTransaction,
+    orgId: string,
+    input: { clientId: string | null; on: Date; regime?: 'gst' | 'non_gst'; lines: InvoiceLineRequest[] },
+  ) {
+    const settings = await ensureFinanceSettings(tx, orgId);
+    let regime = input.regime;
+    if (regime === undefined && settings.gstEnabled) {
+      const profile = await tx.taxProfile.findFirst({ where: { organizationId: orgId } });
+      regime = profile?.defaultGstRuleKey ? 'gst' : 'non_gst';
+    }
+    const context = await taxContext(tx, orgId, input.clientId, input.on, regime ?? 'non_gst');
+    if (!context.gst) {
+      const mapped = mapLines(input.lines, { taxInclusive: settings.taxInclusiveDefault });
+      return { context, priced: null, mapped, totals: totalsOf(mapped) };
+    }
+    await this.features.assertEnabled(orgId, [FEATURES.financeGstTds]);
+    const priced = await priceGstLines(tx, orgId, context, input.on, input.lines);
+    const mapped = mapLines(
+      input.lines.map((line, i) => ({
+        ...line,
+        taxRatePercent: priced.lines[i]?.rate ?? '0',
+        taxName: priced.lines[i]?.label.slice(0, 60) ?? 'GST',
+        taxInclusive: false,
+        sortOrder: i,
+      })),
+      { taxInclusive: false },
+    );
+    return { context, priced, mapped, totals: totalsOf(mapped) };
+  }
 
   async getSettings(auth: AuthContext) {
     return withFinanceTenant(this.db, auth, async (tx, orgId) => ensureFinanceSettings(tx, orgId));
@@ -241,7 +321,18 @@ export class BillingService {
         where.status = { in: ['issued', 'partially_paid', 'overdue'] };
         where.dueDate = { lt: new Date() };
       }
-      if (query.search) where.invoiceNumber = { contains: query.search, mode: 'insensitive' };
+      if (query.search) {
+        // Invoices store only the client id, so match client names first.
+        const clients = await tx.client.findMany({
+          where: { organizationId: orgId, name: { contains: query.search, mode: 'insensitive' } },
+          select: { id: true },
+          take: 200,
+        });
+        where.OR = [
+          { invoiceNumber: { contains: query.search, mode: 'insensitive' } },
+          ...(clients.length > 0 ? [{ clientId: { in: clients.map((c) => c.id) } }] : []),
+        ];
+      }
       if (query.from || query.to) {
         where.issueDate = {
           gte: query.from ? parseDateOnly(query.from, 'from') : undefined,
@@ -275,25 +366,47 @@ export class BillingService {
         },
       });
       if (!invoice) throw new NotFoundError('Invoice not found');
-      return invoice;
+      const taxDetail = await tx.invoiceTaxDetail.findFirst({ where: { organizationId: orgId, invoiceId: id } });
+      const tds = await tx.paymentTds.findMany({ where: { organizationId: orgId, invoiceId: id } });
+      return { ...invoice, taxDetail, tds };
     });
   }
 
   async createInvoice(auth: AuthContext, meta: RequestMeta | undefined, input: InvoiceCreateRequest) {
-    return withFinanceTenant(this.db, auth, async (tx, orgId) => {
+    return withFinanceTenant(this.db, auth, (tx, orgId) => this.createInvoiceTx(tx, orgId, auth, meta, input));
+  }
+
+  async createInvoiceTx(
+    tx: TenantTransaction,
+    orgId: string,
+    auth: AuthContext,
+    meta: RequestMeta | undefined,
+    input: InvoiceCreateRequest,
+    source?: InvoiceSource,
+  ) {
+    {
       const settings = await ensureFinanceSettings(tx, orgId);
-      const issueDate = input.issueDate ? parseDateOnly(input.issueDate, 'issueDate') : new Date();
+      const issueDate = input.issueDate ? parseDateOnly(input.issueDate, 'issueDate') : await workspaceToday(tx, orgId);
       const terms = input.paymentTermsDays ?? settings.defaultPaymentTerms;
       const dueDate = input.dueDate ? parseDateOnly(input.dueDate, 'dueDate') : computeDueDate(issueDate, terms);
-      const mapped = mapLines(input.lines, { taxInclusive: settings.taxInclusiveDefault });
-      const totals = computeInvoiceTotals(mapped.map((entry) => entry.line));
-      const invoiceNumber = await nextDocumentNumber(tx, orgId, 'invoice', issueDate);
+      const { context, priced, mapped, totals } = await this.priceLines(tx, orgId, {
+        clientId: input.clientId,
+        on: issueDate,
+        regime: input.taxRegime,
+        lines: input.lines,
+      });
+      // GST numbers are given at issue time, so abandoned drafts leave no gaps in the series.
+      const invoiceNumber = context.gst
+        ? `DRAFT-${randomBytes(4).toString('hex').toUpperCase()}`
+        : await nextDocumentNumber(tx, orgId, 'invoice', issueDate);
       const currency = (input.currency ?? settings.baseCurrency).toUpperCase();
 
       const invoice = await tx.financeInvoice.create({
         data: {
           organizationId: orgId,
           invoiceNumber,
+          sourceType: source?.sourceType ?? null,
+          sourceId: source?.sourceId ?? null,
           clientId: input.clientId,
           projectId: input.projectId ?? null,
           dealId: input.dealId ?? null,
@@ -336,6 +449,7 @@ export class BillingService {
         },
         include: { items: { orderBy: { sortOrder: 'asc' } } },
       });
+      await saveTaxDetail(tx, orgId, invoice.id, context, priced);
       await auditFinance(this.audit, tx, auth, meta, {
         action: 'finance.invoice.create',
         resourceType: 'finance_invoice',
@@ -343,7 +457,7 @@ export class BillingService {
         afterState: invoice,
       });
       return invoice;
-    });
+    }
   }
 
   async updateInvoice(
@@ -370,11 +484,34 @@ export class BillingService {
       ) as Prisma.InputJsonValue;
 
       let totalsUpdate: { subtotal: string; discountTotal: string; taxTotal: string; total: string } | null = null;
-      if (input.lines) {
-        const settings = await ensureFinanceSettings(tx, orgId);
-        const mapped = mapLines(input.lines, { taxInclusive: settings.taxInclusiveDefault });
-        const totals = computeInvoiceTotals(mapped.map((entry) => entry.line));
+      const detail = await tx.invoiceTaxDetail.findFirst({ where: { organizationId: orgId, invoiceId: id } });
+      const wasGst = detail?.regime === 'gst';
+      if (input.taxRegime && input.taxRegime !== (wasGst ? 'gst' : 'non_gst')) {
+        throw new ConflictError('The tax type of a draft cannot change. Create a new invoice instead.');
+      }
+      const stored = storedTaxLines(detail?.lines);
+      const lines: InvoiceLineRequest[] | undefined =
+        input.lines ??
+        (wasGst
+          ? beforeItems.map((item, i) => ({
+              serviceId: item.serviceId,
+              description: item.description,
+              quantity: item.quantity.toString(),
+              unitPrice: item.unitPrice.toString(),
+              discountPercent: item.discountPercent.toString(),
+              taxRuleKey: stored[i]?.ruleKey,
+              sacCode: stored[i]?.sacCode,
+            }))
+          : undefined);
+      if (lines) {
+        const { context, priced, mapped, totals } = await this.priceLines(tx, orgId, {
+          clientId: input.clientId ?? before.clientId,
+          on: input.issueDate ? parseDateOnly(input.issueDate, 'issueDate') : before.issueDate,
+          regime: wasGst ? 'gst' : 'non_gst',
+          lines,
+        });
         totalsUpdate = totals;
+        if (detail) await saveTaxDetail(tx, orgId, id, context, priced);
         await tx.financeInvoiceItem.deleteMany({ where: { invoiceId: id } });
         await tx.financeInvoiceItem.createMany({
           data: mapped.map((entry, index) => ({
@@ -450,10 +587,15 @@ export class BillingService {
         throw new ConflictError(`Cannot issue an invoice in status ${before.status}`);
       }
       if (toCents(before.total) < 0n) throw new ValidationError('Invoice total cannot be negative');
+      if (before.status === 'pending_approval' && !auth.permissions.includes('finance.invoices.approve')) {
+        throw new ForbiddenError('This invoice is waiting for approval.');
+      }
       const now = new Date();
-      const updated = await tx.financeInvoice.update({
+      const finalNumber = await freezeTaxDetail(tx, orgId, before);
+      await tx.financeInvoice.update({
         where: { id },
         data: {
+          invoiceNumber: finalNumber ?? undefined,
           status: 'issued',
           issuedAt: before.issuedAt ?? now,
           approvedBy: before.status === 'pending_approval' ? auth.user.id : before.approvedBy,
@@ -466,6 +608,9 @@ export class BillingService {
         eventType: 'issued',
         actorUserId: auth.user.id,
       });
+      await applyDeposit(tx, orgId, id, auth.user.id);
+      const updated = await tx.financeInvoice.findUniqueOrThrow({ where: { id } });
+      await enqueueJob(tx, orgId, `pdf:invoice:${id}`, { name: 'pdf.render', payload: { scope: 'invoice', targetId: id } });
       await auditFinance(this.audit, tx, auth, meta, {
         action: 'finance.invoice.issue',
         resourceType: 'finance_invoice',
@@ -487,6 +632,7 @@ export class BillingService {
         where: { id },
         data: { status: 'cancelled', cancelledAt: new Date(), cancelReason: reason },
       });
+      await releaseInvoiceSources(tx, orgId, id);
       await logInvoiceEvent(tx, {
         organizationId: orgId,
         invoiceId: id,
@@ -518,6 +664,7 @@ export class BillingService {
         where: { id },
         data: { status: 'void', voidedAt: new Date(), voidReason: reason, balanceDue: '0' },
       });
+      await releaseInvoiceSources(tx, orgId, id);
       await logInvoiceEvent(tx, {
         organizationId: orgId,
         invoiceId: id,
@@ -592,9 +739,23 @@ export class BillingService {
   ) {
     return withFinanceTenant(this.db, auth, async (tx, orgId) => {
       const settings = await ensureFinanceSettings(tx, orgId);
-      const amount = toCents(input.amount);
+      const idempotencyKey = input.idempotencyKey ? `manual:${input.idempotencyKey}` : null;
+      if (idempotencyKey) {
+        await lockKey(tx, `${orgId}:${idempotencyKey}`);
+        const repeat = await tx.financePayment.findFirst({ where: { organizationId: orgId, idempotencyKey } });
+        if (repeat) return repeat;
+      }
+      const amount = cents(input.amount);
+      const tdsAmount = input.tds ? cents(input.tds.amount) : 0n;
       if (amount <= 0n) throw new ValidationError('Payment amount must be greater than zero');
-      const paymentDate = input.paymentDate ? parseDateOnly(input.paymentDate, 'paymentDate') : new Date();
+      if (input.tds) {
+        if (!input.invoiceId) throw new ValidationError('TDS can only be recorded against an invoice');
+        if (tdsAmount <= 0n) throw new ValidationError('TDS amount must be greater than zero');
+        await this.features.assertEnabled(orgId, [FEATURES.financeGstTds]);
+      }
+      const paymentDate = input.paymentDate
+        ? parseDateOnly(input.paymentDate, 'paymentDate')
+        : await workspaceToday(tx, orgId);
       let invoice: Awaited<ReturnType<typeof findInvoiceOrThrow>> | null = null;
       if (input.invoiceId) {
         invoice = await findInvoiceOrThrow(tx, orgId, input.invoiceId);
@@ -606,7 +767,13 @@ export class BillingService {
           amountPaid: invoice.amountPaid,
           amountCredited: invoice.amountCredited,
         });
-        if (amount > toCents(balance.balanceDue)) {
+        if (input.currency && input.currency.toUpperCase() !== invoice.currency) {
+          throw new ValidationError(`Payment currency must match the invoice currency (${invoice.currency})`);
+        }
+        if (input.clientId && invoice.clientId && input.clientId !== invoice.clientId) {
+          throw new ValidationError('This invoice belongs to another client');
+        }
+        if (amount + tdsAmount > toCents(balance.balanceDue)) {
           throw new ValidationError(`Payment exceeds the outstanding balance of ${balance.balanceDue}`);
         }
       }
@@ -632,8 +799,22 @@ export class BillingService {
           recordedBy: auth.user.id,
           verifiedBy: auth.user.id,
           verifiedAt: new Date(),
+          idempotencyKey,
         },
       });
+      if (invoice && input.tds) {
+        const items = await tx.financeInvoiceItem.findMany({ where: { invoiceId: invoice.id }, select: { netAmount: true } });
+        const base = items.reduce((sum, item) => sum + toCents(item.netAmount), 0n);
+        if (tdsAmount > base) throw new ValidationError('TDS cannot exceed the taxable value of the invoice');
+        await recordTds(tx, orgId, {
+          paymentId: payment.id,
+          invoiceId: invoice.id,
+          ruleKey: input.tds.ruleKey,
+          amount: tdsAmount,
+          base,
+          on: paymentDate,
+        });
+      }
       if (invoice) await this.recalculateInvoice(tx, orgId, invoice.id, 'payment_recorded', auth.user.id);
       await auditFinance(this.audit, tx, auth, meta, {
         action: 'finance.payment.record',
@@ -682,17 +863,21 @@ export class BillingService {
     input: { amount: number | string; reason: string; notes?: string | null },
   ) {
     return withFinanceTenant(this.db, auth, async (tx, orgId) => {
+      await lockKey(tx, `refund:${paymentId}`);
       const payment = await tx.financePayment.findFirst({ where: { id: paymentId, organizationId: orgId } });
       if (!payment) throw new NotFoundError('Payment not found');
+      if (await tx.deposit.findFirst({ where: { organizationId: orgId, paymentId, appliedInvoiceId: null } })) {
+        throw new ConflictError('An unapplied deposit cannot be refunded here.');
+      }
       if (payment.status === 'failed' || payment.status === 'reversed') {
         throw new ConflictError('Failed or reversed payments cannot be refunded');
       }
       const existingRefunds = await tx.financeRefund.findMany({
-        where: { paymentId, status: { in: ['pending', 'approved'] } },
+        where: { paymentId, status: { in: ['pending', 'approved', 'processed'] } },
       });
       const reserved = existingRefunds.reduce((sum, refund) => sum + toCents(refund.amount), 0n);
       const available = toCents(refundableAmount(payment.amount, formatCents(reserved)));
-      const requested = toCents(input.amount);
+      const requested = cents(input.amount);
       if (requested <= 0n) throw new ValidationError('Refund amount must be greater than zero');
       if (requested > available) {
         throw new ValidationError(`Refund exceeds refundable amount of ${formatCents(available)}`);
@@ -728,7 +913,9 @@ export class BillingService {
     comment?: string,
   ) {
     return withFinanceTenant(this.db, auth, async (tx, orgId) => {
+      await lockKey(tx, `refund-decision:${orgId}`);
       const refund = await tx.financeRefund.findFirst({ where: { id: refundId, organizationId: orgId } });
+      if (refund?.invoiceId) await findInvoiceOrThrow(tx, orgId, refund.invoiceId);
       if (!refund) throw new NotFoundError('Refund not found');
       const now = new Date();
       if (refund.status === 'pending' && (decision === 'approved' || decision === 'rejected')) {
@@ -788,11 +975,22 @@ export class BillingService {
   ) {
     return withFinanceTenant(this.db, auth, async (tx, orgId) => {
       const invoice = await findInvoiceOrThrow(tx, orgId, input.invoiceId);
-      if (invoice.status === 'draft' || invoice.status === 'cancelled' || invoice.status === 'void') {
+      if (['draft', 'pending_approval', 'cancelled', 'void'].includes(invoice.status)) {
         throw new ConflictError(`Credit notes cannot be issued against ${invoice.status} invoices`);
       }
-      const mapped = mapLines(input.lines, { taxInclusive: false });
-      const totals = computeInvoiceTotals(mapped.map((entry) => entry.line));
+      const detail = await tx.invoiceTaxDetail.findFirst({ where: { organizationId: orgId, invoiceId: invoice.id } });
+      let lines = input.lines;
+      if (detail?.regime === 'gst') {
+        // A credit note reverses tax at the rate charged on the original invoice.
+        const original = storedTaxLines(detail.lines);
+        lines = input.lines.map((line) => {
+          const match = line.taxRuleKey ? original.find((o) => o.ruleKey === line.taxRuleKey) : original[0];
+          if (!match) throw new ValidationError('That GST rate was not charged on this invoice');
+          return { ...line, taxRatePercent: match.rate, taxInclusive: false };
+        });
+      }
+      const mapped = mapLines(lines, { taxInclusive: false });
+      const totals = totalsOf(mapped);
       const alreadyCredited = await tx.financeCreditNote.findMany({
         where: { invoiceId: invoice.id, status: { in: ['issued', 'applied', 'pending_approval'] } },
       });
@@ -800,7 +998,11 @@ export class BillingService {
       if (committed + toCents(totals.total) > toCents(invoice.total)) {
         throw new ValidationError('Credit notes cannot exceed the invoice total');
       }
-      const number = await nextDocumentNumber(tx, orgId, 'credit_note');
+      const issuedOn = await workspaceToday(tx, orgId);
+      const number =
+        detail?.regime === 'gst'
+          ? await nextFiscalNumber(tx, orgId, 'credit_note', 'CN', issuedOn)
+          : await nextDocumentNumber(tx, orgId, 'credit_note', issuedOn);
       const note = await tx.financeCreditNote.create({
         data: {
           organizationId: orgId,
@@ -808,7 +1010,7 @@ export class BillingService {
           invoiceId: invoice.id,
           clientId: invoice.clientId,
           currency: invoice.currency,
-          issueDate: new Date(),
+          issueDate: issuedOn,
           subtotal: totals.subtotal,
           taxTotal: totals.taxTotal,
           total: totals.total,
@@ -855,9 +1057,18 @@ export class BillingService {
         throw new ConflictError(`Credit note is already ${note.status}`);
       }
       const invoice = await findInvoiceOrThrow(tx, orgId, note.invoiceId);
+      if (['void', 'cancelled'].includes(invoice.status)) {
+        throw new ConflictError(`Credit notes cannot be issued against ${invoice.status} invoices`);
+      }
+      const issued = await tx.financeCreditNote.findMany({
+        where: { invoiceId: invoice.id, status: { in: ['issued', 'applied'] } },
+      });
+      const committed = issued.reduce((sum, row) => sum + toCents(row.total), 0n);
+      if (committed + toCents(note.total) > toCents(invoice.total)) {
+        throw new ValidationError('Credit notes cannot exceed the invoice total');
+      }
       const outstanding = toCents(invoice.total) - toCents(invoice.amountPaid) - toCents(invoice.amountCredited);
-      const applied = toCents(note.total) > outstanding && outstanding > 0n ? outstanding : toCents(note.total);
-      const updated = await tx.financeCreditNote.update({
+      const applied = toCents(note.total) > outstanding ? outstanding : toCents(note.total);      const updated = await tx.financeCreditNote.update({
         where: { id },
         data: {
           status: 'issued',
@@ -909,53 +1120,7 @@ export class BillingService {
     );
   }
 
-  private async recalculateInvoice(
-    tx: TenantTransaction,
-    organizationId: string,
-    invoiceId: string,
-    eventType: string,
-    actorUserId: string,
-  ) {
-    const invoice = await findInvoiceOrThrow(tx, organizationId, invoiceId);
-    const payments = await tx.financePayment.findMany({
-      where: {
-        invoiceId,
-        status: { in: ['recorded', 'pending_verification'] },
-      },
-    });
-    const amountPaid = payments.reduce((sum, payment) => sum + toCents(payment.amount), 0n);
-    const creditNotes = await tx.financeCreditNote.findMany({
-      where: { invoiceId, status: { in: ['issued', 'applied'] } },
-    });
-    const invoicedCredited = creditNotes.reduce((sum, note) => sum + toCents(note.appliedAmount), 0n);
-    const balance = invoiceBalance({
-      total: invoice.total,
-      amountPaid: formatCents(amountPaid),
-      amountCredited: formatCents(invoicedCredited),
-    });
-    const status = invoiceStatusFromBalance({
-      total: invoice.total,
-      amountPaid: formatCents(amountPaid),
-      amountCredited: formatCents(invoicedCredited),
-      dueDate: invoice.dueDate,
-    });
-    const updated = await tx.financeInvoice.update({
-      where: { id: invoiceId },
-      data: {
-        amountPaid: formatCents(amountPaid),
-        amountCredited: formatCents(invoicedCredited),
-        balanceDue: balance.balanceDue,
-        status,
-        paidAt: balance.settled ? (invoice.paidAt ?? new Date()) : null,
-      },
-    });
-    await logInvoiceEvent(tx, {
-      organizationId,
-      invoiceId,
-      eventType,
-      actorUserId,
-      metadata: { status: updated.status, balanceDue: updated.balanceDue },
-    });
-    return updated;
+  private recalculateInvoice(...args: Parameters<typeof recalculateInvoice>) {
+    return recalculateInvoice(...args);
   }
 }

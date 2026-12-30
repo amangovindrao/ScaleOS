@@ -104,5 +104,5 @@ export function safeEqualText(a: string, b: string): boolean {
  * keeps it in memory (from /auth/me) and sends it as x-csrf-token on every state-changing request.
  */
 export function csrfTokenFor(sessionTokenHash: string): string {
-  return createHmac('sha256', sessionTokenHash).update('scaleon-csrf-v1').digest('base64url');
+  return createHmac('sha256', sessionTokenHash).update('scaleos-csrf-v1').digest('base64url');
 }

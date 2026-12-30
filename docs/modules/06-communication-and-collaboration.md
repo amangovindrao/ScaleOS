@@ -6,7 +6,7 @@ Domain codes: `comm` (M27, M28, M32, M34). Delivery phase: **P3** (M27, M28, M32
 
 ### M27 — Internal Communication / Chat (`comm.inbox`)
 
-- **Purpose:** Give teams project, department and direct-message conversations without leaving ScaleOn OS.
+- **Purpose:** Give teams project, department and direct-message conversations without leaving ScaleOs.
 - **Target users:** All internal members (client users only in portal-scoped threads when enabled).
 - **Core features:** Channels (department, project, team auto-created), direct messages, threads/replies, mentions (`@user`, `@channel`), attachments (M12), read/unread state and unread badges, message search (PostgreSQL full-text initially), edit/delete own messages (soft-delete tombstone), presence and real-time delivery via WebSocket/SSE with reconnect catch-up by cursor.
 - **Data owned (logical):** `chat_channels`, `chat_channel_members`, `chat_messages`, `chat_read_receipts`, `chat_mentions`.

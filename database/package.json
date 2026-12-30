@@ -1,8 +1,8 @@
 {
-  "name": "@scaleon/database",
+  "name": "@scaleos/database",
   "version": "0.1.0",
   "private": true,
-  "description": "ScaleOn OS database schema, Prisma client wrapper, tenancy helpers and seeds",
+  "description": "ScaleOs database schema, Prisma client wrapper, tenancy helpers and seeds",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
@@ -22,8 +22,8 @@
   "dependencies": {
     "@prisma/adapter-pg": "^7.0.0",
     "@prisma/client": "^7.0.0",
-    "@scaleon/permissions": "workspace:*",
-    "@scaleon/types": "workspace:*",
+    "@scaleos/permissions": "workspace:*",
+    "@scaleos/types": "workspace:*",
     "dotenv": "^18.0.0",
     "pg": "^8.16.0"
   },

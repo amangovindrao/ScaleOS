@@ -128,7 +128,7 @@ Unique module ownership: P1 owns M12/M28/M35 core; P2 owns M01–M11, M13; P3 ow
 - [x] Organizations: create, list, current profile, settings (general, localization, branding, team defaults, security, notifications), dashboard counts, audit/security logs, switch organization, suspend (platform).
 - [x] Members: list, detail, role change, department/team assignment, suspend/reactivate, remove, last-owner protection.
 - [x] Invitations: create, list, resend, revoke, public validate + accept, expiry, single use, email-bound.
-- [x] RBAC: permission catalog from `@scaleon/permissions`, custom roles CRUD, protected system roles, privilege-escalation guard, backend guard on every route, permission-filtered navigation.
+- [x] RBAC: permission catalog from `@scaleos/permissions`, custom roles CRUD, protected system roles, privilege-escalation guard, backend guard on every route, permission-filtered navigation.
 - [x] Departments and teams: CRUD, archive (soft delete), members, leads/managers, visibility/objectives.
 - [x] Platform Super Admin layer: overview, organization list/detail/suspend/activate, users, audit logs, plans, subscriptions; bootstrap CLI `pnpm platform:bootstrap`.
 - [x] SaaS foundations: plans, features, plan features, organization subscriptions (status/trial/renewal/billing reference), entitlements endpoint; no payment gateway.

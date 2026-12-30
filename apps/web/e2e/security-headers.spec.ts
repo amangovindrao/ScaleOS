@@ -7,6 +7,7 @@ const PAGES: Array<[string, Scenario]> = [
   ['/clients', { mode: 'freelancer' }],
   ['/clients/northwind', { mode: 'freelancer' }],
   ['/dashboard', { mode: 'agency' }],
+  ['/c', { mode: null }],
 ];
 
 test.describe('security headers', () => {
@@ -26,7 +27,9 @@ test.describe('security headers', () => {
       expect(csp).toContain("object-src 'none'");
       expect(headers['x-content-type-options']).toBe('nosniff');
       expect(headers['x-frame-options']).toBe('DENY');
-      expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+      expect(headers['referrer-policy']).toBe(
+        path === '/c' || path.startsWith('/c/') ? 'no-referrer' : 'strict-origin-when-cross-origin',
+      );
       await page.getByRole('heading', { level: 1 }).first().waitFor();
       expect(violations).toEqual([]);
     });

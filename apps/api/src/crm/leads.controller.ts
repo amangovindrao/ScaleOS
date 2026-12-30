@@ -13,9 +13,10 @@ import type { Response } from 'express';
 import { z } from 'zod';
 import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { downloadHeaders } from '../files/upload-safety';
 import { LeadsService } from './leads.service';
 import { LeadImportService } from './lead-import';
-import { FEATURES } from '@scaleon/types';
+import { FEATURES } from '@scaleos/types';
 
 const optionalText = (max: number) => z.string().trim().max(max).optional().nullable();
 
@@ -237,8 +238,7 @@ export class LeadsController {
     @Res() res: Response,
   ) {
     const { attachment, content } = await this.leads.getAttachment(auth, attachmentId);
-    res.setHeader('Content-Type', attachment.mimeType);
-    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(attachment.fileName)}"`);
+    res.set(downloadHeaders(attachment.fileName, attachment.mimeType));
     res.send(content);
   }
 

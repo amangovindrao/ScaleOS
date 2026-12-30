@@ -1,1 +1,1 @@
-export { default } from '@scaleon/config/prettier';
+export { default } from '@scaleos/config/prettier';

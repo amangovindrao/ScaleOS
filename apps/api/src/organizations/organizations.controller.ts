@@ -13,7 +13,7 @@ import { CurrentAuth, CurrentMeta, OrganizationOptional, CoreFeature, MemberAcce
 import { RequirePermissions } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { OrganizationsService } from './organizations.service';
-import { FEATURES } from '@scaleon/types';
+import { FEATURES } from '@scaleos/types';
 
 const workingDaysSchema = z.array(z.enum(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']));
 
@@ -82,6 +82,9 @@ const updateSettingsSchema = z.object({
       emailEnabled: z.boolean().optional(),
       inAppEnabled: z.boolean().optional(),
       digestFrequency: z.enum(['instant', 'daily', 'weekly']).optional(),
+      slackWebhookUrl: z.string().trim().url().max(500).optional().nullable(),
+      telegramBotToken: z.string().trim().max(200).optional().nullable(),
+      telegramChatId: z.string().trim().max(80).optional().nullable(),
     })
     .optional(),
 });

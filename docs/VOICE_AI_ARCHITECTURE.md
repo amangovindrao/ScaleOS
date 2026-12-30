@@ -48,7 +48,7 @@ sequenceDiagram
 
 ## 3. Transport & protocol
 
-- **Endpoint:** `/ws/voice` on the API (reverse proxy must forward WebSocket upgrade). Auth: `scaleon_session` cookie during handshake; origin check; session bound to `{ userId, organizationId, membershipId }` at connect (re-validated on each turn; disconnect on membership change).
+- **Endpoint:** `/ws/voice` on the API (reverse proxy must forward WebSocket upgrade). Auth: `scaleos_session` cookie during handshake; origin check; session bound to `{ userId, organizationId, membershipId }` at connect (re-validated on each turn; disconnect on membership change).
 - **Messages:**
   - Client → server JSON: `{ type: "start", mode: "push_to_talk" | "conversation", language }`, `{ type: "stop" }`, `{ type: "interrupt" }`, `{ type: "confirm", confirmationId }`, `{ type: "cancel" }`, `{ type: "text", content }` (text fallback inside voice session).
   - Client → server binary: audio frames (PCM16 16 kHz mono; optional Opus if bandwidth-bound).

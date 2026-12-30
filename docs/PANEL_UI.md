@@ -6,44 +6,48 @@ Design tokens and components: [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). Decision rec
 
 ## Screens
 
-| Route                                                       | Panel                        | Data                                                                      | Main action                        |
-| ----------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------- | ---------------------------------- |
-| `/welcome`                                                  | both (no workspace yet)      | `POST /organizations`, optional `POST /organizations/current/invitations` | Continue / Create my workspace     |
-| `/today`                                                    | Freelancer home              | **Sample data**                                                           | Add a client                       |
-| `/dashboard`                                                | Agency home                  | `GET /organizations/current/dashboard` (real)                             | Invite a teammate                  |
-| `/clients`                                                  | both                         | **Sample data**                                                           | Add client                         |
-| `/clients/[id]`                                             | both                         | **Sample data**                                                           | Email the main contact (`mailto:`) |
-| `/clients/new`                                              | both                         | **Sample data**, kept in memory only                                      | Add client                         |
-| `/proposals`, `/projects`, `/time`, `/money`, `/client-hub` | Freelancer menu, tagged Soon | none                                                                      | Link to a built screen             |
+| Route | Panel | Data | Main action |
+| --- | --- | --- | --- |
+| `/welcome` | both (no workspace yet) | `POST /organizations` | Create my workspace |
+| `/today` | Freelancer home | proposals and invoices the user may read | Add a client |
+| `/dashboard` | Agency home | `GET /organizations/current/dashboard` | Invite a teammate |
+| `/clients`, `/clients/[id]`, `/clients/new` | both | `/clients` | Add client |
+| `/leads`, `/leads/[id]`, `/leads/new` | both | `/crm/leads` | Add lead / Create proposal |
+| `/services` | both | `/services` | Add a service |
+| `/proposals`, `/proposals/new`, `/proposals/[id]` | both | `/proposals` | Send, revise, record deposit, start project |
+| `/contracts`, `/contracts/new`, `/contracts/[id]` | both | `/contracts` | Send, revise, end |
+| `/projects`, `/projects/new`, `/projects/[id]` | both | `/projects`, `/tasks`, `/change-orders` | Create invoice |
+| `/time`, `/time/new` | both | `/time-entries` | Start timer / log time |
+| `/money`, `/money/new`, `/money/[id]` | both | `/finance/invoices`, `/billing` | Issue, send, record payment |
+| `/money/settings`, `/money/tax-rules`, `/money/reminders` | both | billing settings, tax rules, reminders | Save settings |
+| `/client-hub` | both | `/client-links` | Revoke a link |
+| `/c`, `/c/paid` | public, no login | `/public/client-link` with `x-client-link` | Sign, decline, pay |
 
-Freelancers who open `/dashboard` are sent to `/today`, and agencies who open `/today` are sent to `/dashboard`. Signed-in users with no active workspace are sent to `/welcome`.
+Freelancers who open `/dashboard` are sent to `/today`, and agencies who open `/today` are sent to `/dashboard`. Signed-in users with no active workspace are sent to `/welcome`. The public client page skips the session check. The token lives in the URL hash and is sent as the `x-client-link` header with credentials omitted. `/c` sets `Referrer-Policy: no-referrer`.
 
 ## Menus
 
-- **Freelancer:** Today, Clients, Proposals, Projects, Time, Money, Client Hub. Unbuilt screens carry a "Soon" tag. Settings and My profile sit under the menu.
-- **Agency:** Home · Work (Clients) · Team (Members, Departments, Teams, Roles & access) · Workspace (Settings) · Platform (platform admins only). Built screens only.
-- Both are filtered by the signed-in person's permissions (`lib/navigation.ts`), and empty groups are hidden. The API stays the authority; hiding a link is only a convenience.
-- **Search** (Ctrl K, `/`, or the search field) covers pages, clients and New actions.
-- **New** lists what can be created. Freelancer actions that aren't built are shown disabled with "Soon"; the agency list only has built actions.
+- **Freelancer:** Today, Clients, Proposals, Projects, Time, Money, Client Hub. Related pages sit in a section nav (Leads under Clients; Contracts and Services under Proposals; billing pages under Money).
+- **Agency:** Home · Sales (Leads, Clients, Proposals, Contracts, Services) · Work (Projects, Time, Money, Client Hub) · Team · Workspace · Platform.
+- Both are filtered by permissions and features (`lib/navigation.ts`). Empty groups are hidden. The API stays the authority.
+- **Search** covers pages, clients, proposals, projects and invoices.
+- **New** lists what the person can create.
 
-## Sample data
+## Money
 
-There is no clients, proposals or contracts API yet. `lib/sample-data.ts` holds example records, built relative to the current date so "overdue" stays overdue, with `.example` email addresses. Every screen that shows them displays a "Sample data" tag. Clients added on `/clients/new` live in memory (`lib/sample-store.ts`) and disappear on reload; nothing is written to browser storage.
+Amounts travel as decimal strings. Previews use integer paise (`lib/money.ts`). The total returned by the API after save is the one that counts. Prisma decimals arrive as strings such as `"10000"` or `"250.5"`.
 
-To review states on sample-data screens in development, add `?demo=loading`, `?demo=empty` or `?demo=error` to the URL (`lib/demo-state.ts`). The switch is off in production builds.
+## Client links
 
-To connect real data later, replace the reads in `lib/sample-store.ts` and the money path inputs in `lib/money-path.ts`; the screens only consume those shapes.
-
-## Money path
-
-`components/MoneyPath.tsx` and `MoneyPath.module.css`. Each stage is a `<button>` with CSS 3D faces (`preserve-3d`, no WebGL). Block height is linear to the largest amount with a small minimum so non-zero stages stay visible (`blockHeights()`); the exact amount is printed under each block and included in its accessible name. Clicking toggles a list of the stage's items, wired with `aria-expanded` and `aria-controls`. Under `prefers-reduced-motion` there is no rise animation and no hover or selection transition.
+Sending a document shows the one-time URL with a copy button. The URL is not stored in the browser.
 
 ## Tests
 
-| Command                                      | What it covers                                                                                                                                                                                                                           |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm --filter @scaleon/web test`            | Unit tests: token contrast (WCAG AA), menus and permissions, search ranking, money path maths, sample data totals, formatting, onboarding helpers                                                                                        |
-| `pnpm --filter @scaleon/web e2e`             | Playwright at 1280 px and 360 px with every `/api/v1` call mocked in the browser: onboarding, shells, search, New menu, mobile drawer, Today, clients, agency Home, sideways scrolling, browser storage, and axe-core WCAG 2.2 AA checks |
-| `pnpm --filter @scaleon/web e2e:screenshots` | Writes review screenshots to `docs/screenshots/panel-ui/`                                                                                                                                                                                |
+| Command | What it covers |
+| --- | --- |
+| `pnpm --filter @scaleos/web test` | Unit tests: menus, search, money path, paise maths, formatting |
+| `pnpm --filter @scaleos/web e2e` | Mocked Playwright at 1280 px and 360 px, including `/c` |
+| `pnpm --filter @scaleos/web e2e:live` | Opt-in live flow against a real API |
+| `pnpm --filter @scaleos/web e2e:screenshots` | Review screenshots |
 
-The e2e run starts `next dev` on port 3100 (or reuses one already running there) and uses `localhost`, because Next.js 16 blocks dev resources for other host names.
+The mocked e2e run starts `next dev` on port 3100 and points `API_INTERNAL_URL` at a closed port.

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { DatabaseClient, Prisma, TenantTransaction, TimeEntryStatus } from '@scaleon/database';
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@scaleon/shared';
+import type { DatabaseClient, Prisma, TenantTransaction, TimeEntryStatus } from '@scaleos/database';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@scaleos/shared';
 import { AuditService } from '../audit/audit.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { DB_CLIENT } from '../database/database.service';
@@ -23,6 +23,7 @@ export interface TimeEntryListQuery {
   taskId?: string;
   userId?: string;
   status?: TimeEntryStatus;
+  running?: 'true' | 'false';
   from?: string;
   to?: string;
   page: number;
@@ -40,11 +41,16 @@ export class TimeService {
     return withDeliveryTenant(this.db, auth, async (tx, organizationId) => {
       const where: Prisma.TimeEntryWhereInput = {
         organizationId,
-        ...(canApproveTime(auth) ? {} : { userId: auth.user.id }),
         ...(query.projectId ? { projectId: query.projectId } : {}),
         ...(query.taskId ? { taskId: query.taskId } : {}),
-        ...(query.userId ? { userId: query.userId } : {}),
+        // The restriction comes last so a userId filter cannot widen it.
+        ...(!canApproveTime(auth)
+          ? { userId: auth.user.id }
+          : query.userId
+            ? { userId: query.userId }
+            : {}),
         ...(query.status ? { status: query.status } : {}),
+        ...(query.running ? { source: 'timer', endedAt: query.running === 'true' ? null : { not: null } } : {}),
         ...(query.from || query.to
           ? {
               workDate: {
@@ -101,6 +107,7 @@ export class TimeService {
     }
     return withDeliveryTenant(this.db, auth, async (tx, organizationId) => {
       await assertProjectVisible(tx, auth, input.projectId, organizationId);
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`timer:${organizationId}:${auth.user.id}`}))`;
       const running = await tx.timeEntry.findFirst({
         where: { organizationId, userId: auth.user.id, endedAt: null, source: 'timer' },
       });
@@ -244,6 +251,7 @@ export class TimeService {
     const endedAt = parseOptionalDate(input.endedAt);
     let durationMinutes: number;
     if (startedAt && endedAt) {
+      if (endedAt < startedAt) throw new ValidationError('End time must be after start time');
       durationMinutes = calculateDurationMinutes(startedAt, endedAt);
     } else if (typeof input.durationMinutes === 'number' && input.durationMinutes > 0) {
       durationMinutes = Math.floor(input.durationMinutes);

@@ -1768,7 +1768,7 @@ ALTER TABLE ONLY public.finance_webhook_events
 ALTER TABLE ONLY public.finance_webhook_events
     ADD CONSTRAINT finance_webhook_events_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON UPDATE CASCADE ON DELETE RESTRICT;
 -- =============================================================================
--- ScaleOn OS Prompt 5A finance tenant hardening
+-- ScaleOs Prompt 5A finance tenant hardening
 -- =============================================================================
 DO $$
 DECLARE

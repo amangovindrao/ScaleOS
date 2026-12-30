@@ -58,7 +58,7 @@ Internet ──TLS──▶ reverse proxy ──/──▶ web (replicas ≥ 1)
 
 ## 4. Release procedure
 
-1. Build and tag images (`docker build -f infrastructure/docker/api.Dockerfile -t scaleon-api:<version> .`, same for web/worker).
+1. Build and tag images (`docker build -f infrastructure/docker/api.Dockerfile -t scaleos-api:<version> .`, same for web/worker).
 2. Run migrations as a one-off job: `pnpm db:migrate:deploy` (uses `DATABASE_URL`), then idempotent `pnpm db:seed`.
 3. Roll API, worker, web containers (web can roll first for compatible releases).
 4. Verify: `GET /healthz` 200, `GET /readyz` 200 with database up, `/api/v1/system/info` returns expected version; sign-in smoke test.
@@ -106,7 +106,7 @@ Internet ──TLS──▶ reverse proxy ──/──▶ web (replicas ≥ 1)
 ## Prompt 1: migrate, seed, bootstrap and run
 
 1. Set `DATABASE_URL` (and `.env` from `.env.example`). For local development start Postgres from `infrastructure/docker-compose.yml` or any reachable Postgres 15+.
-2. Install and build shared packages: `pnpm install`, `pnpm --filter "./packages/**" build`, `pnpm --filter @scaleon/database build` (or root `pnpm build`).
+2. Install and build shared packages: `pnpm install`, `pnpm --filter "./packages/**" build`, `pnpm --filter @scaleos/database build` (or root `pnpm build`).
 3. Apply migrations: `pnpm db:migrate:deploy` (applies `20261220000000_init` and `20261220000001_platform_core`). Regenerate the Prisma client with `pnpm db:generate` if needed.
 4. Seed system catalog only: `pnpm db:seed` (permissions, system role templates, platform roles, plans, features, settings). No demo organizations or users are created.
 5. Create the first Platform Super Admin through the explicit bootstrap CLI (never public registration):
@@ -116,7 +116,7 @@ Internet ──TLS──▶ reverse proxy ──/──▶ web (replicas ≥ 1)
    ```
 
    The password must satisfy the password policy; no credentials are hardcoded. The command records a `platform.bootstrap.completed` audit event.
-6. Start API (`pnpm --filter @scaleon/api dev`, port 3001) and web (`pnpm --filter @scaleon/web dev`, port 3000; `/api/*` is rewritten to `API_INTERNAL_URL`).
+6. Start API (`pnpm --filter @scaleos/api dev`, port 3001) and web (`pnpm --filter @scaleos/web dev`, port 3000; `/api/*` is rewritten to `API_INTERNAL_URL`).
 7. Register a normal user at `/register`, sign in, create an organization, configure settings, invite members (invitation links are only delivered by email when `EMAIL_PROVIDER` is configured; otherwise the link is shown in the API/UI only when `AUTH_DEV_RETURN_TOKENS=true` in non-production).
 8. Platform admin is available at `/platform` for users with platform-scope permissions.
 

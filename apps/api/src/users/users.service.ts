@@ -1,12 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { withPlatformAccess, type DatabaseClient, type TenantTransaction } from '@scaleon/database';
-import { NotFoundError, ValidationError } from '@scaleon/shared';
+import { withPlatformAccess, type DatabaseClient, type TenantTransaction } from '@scaleos/database';
+import { NotFoundError, ValidationError } from '@scaleos/shared';
 import { AuditService } from '../audit/audit.service';
 import { getAuthConfig } from '../auth/auth-config';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { DB_CLIENT, PLATFORM_DB_CLIENT, type PlatformDatabaseClient } from '../database/database.service';
+import { inspectUpload, scanForMalware } from '../files/upload-safety';
 
 const AVATAR_TYPES: Record<string, { ext: string; signature: number[] }> = {
   'image/png': { ext: 'png', signature: [0x89, 0x50, 0x4e, 0x47] },
@@ -164,6 +165,19 @@ export class UsersService {
       throw new ValidationError('Image content does not match its declared type', [
         { path: 'dataUrl', message: 'Upload a valid PNG, JPEG or WebP image' },
       ]);
+    }
+    // Full signature, embedded markup and malware checks from the shared validator.
+    try {
+      inspectUpload(
+        { fileName: `avatar.${type.ext}`, mimeType, content: buffer },
+        { maxBytes: MAX_AVATAR_BYTES, allowedTypes: Object.keys(AVATAR_TYPES) },
+      );
+      await scanForMalware(buffer);
+    } catch (error) {
+      if (error instanceof ValidationError) {
+        throw new ValidationError(error.message, [{ path: 'dataUrl', message: error.message }]);
+      }
+      throw error;
     }
     await mkdir(this.avatarDir(), { recursive: true });
     // Remove any previous file with a different extension for this user.

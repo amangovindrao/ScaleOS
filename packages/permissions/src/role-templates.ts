@@ -1,4 +1,4 @@
-import type { PermissionScope } from '@scaleon/types';
+import type { PermissionScope } from '@scaleos/types';
 import { PERMISSIONS, isPermissionKey } from './catalog';
 import { matchesPermissionPattern } from './patterns';
 

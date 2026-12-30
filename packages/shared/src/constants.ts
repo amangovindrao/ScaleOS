@@ -7,5 +7,5 @@ export const HEADERS = {
   idempotencyKey: 'idempotency-key',
 } as const;
 
-export const SESSION_COOKIE_NAME = 'scaleon_session';
-export const THEME_STORAGE_KEY = 'scaleon-theme';
+export const SESSION_COOKIE_NAME = 'scaleos_session';
+export const THEME_STORAGE_KEY = 'scaleos-theme';

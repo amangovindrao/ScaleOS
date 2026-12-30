@@ -9,7 +9,7 @@ Quick reference for the database folder. The full architecture and ER documentat
 | `schema/`          | Multi-file Prisma schema (`base.prisma`, `identity.prisma`, `rbac.prisma`, `platform.prisma`, `ai.prisma`)                             |
 | `migrations/`      | Forward-only SQL migrations generated with `prisma migrate diff` plus hand-written RLS/trigger/constraint SQL                          |
 | `seeds/`           | `seed.ts` — idempotent system catalog seed (permissions, platform roles, features, default plan, platform settings). No demo data.     |
-| `src/`             | `@scaleon/database` runtime helpers: Prisma client factory, `withTenant`, `withPlatformAccess`, health check, system catalog constants |
+| `src/`             | `@scaleos/database` runtime helpers: Prisma client factory, `withTenant`, `withPlatformAccess`, health check, system catalog constants |
 | `generated/`       | Prisma generated client (git-ignored, recreated by `pnpm db:generate`)                                                                 |
 | `tests/`           | Vitest integration tests (RLS isolation, audit immutability, seed idempotency) — run when `TEST_DATABASE_URL` is set                   |
 | `prisma.config.ts` | Prisma 7 CLI configuration (schema path, migrations path, datasource URL from `DATABASE_URL`)                                          |

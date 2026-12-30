@@ -1,6 +1,6 @@
 # Module Inventory — All 38 Modules
 
-Master index of every ScaleOn OS module. Detailed specifications (purpose, users, features, data owned/consumed, API boundaries, permissions, events, dependencies, failure cases, testing requirements) are in `docs/modules/`. Dependency rationale and event catalog are in `docs/MODULE_DEPENDENCIES.md`.
+Master index of every ScaleOs module. Detailed specifications (purpose, users, features, data owned/consumed, API boundaries, permissions, events, dependencies, failure cases, testing requirements) are in `docs/modules/`. Dependency rationale and event catalog are in `docs/MODULE_DEPENDENCIES.md`.
 
 Phases refer to implementation prompts after this foundation: **P1** Identity/Settings/Foundation, **P2** CRM & Delivery, **P3** Marketing & Communication, **P4** HR, Finance, Analytics, Automation, **P5** AI/Voice, Integrations expansion, Hardening.
 

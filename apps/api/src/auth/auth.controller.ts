@@ -17,6 +17,8 @@ import { getAuthConfig } from './auth-config';
 import type { AuthContext, RequestMeta } from './auth.types';
 import { CurrentAuth, CurrentMeta, OrganizationOptional, Public } from './auth.types';
 import { AuthService } from './auth.service';
+import { setSessionCookie } from './mfa-session';
+import { MfaService } from './mfa.service';
 
 const emailSchema = z
   .string()
@@ -56,21 +58,6 @@ const switchOrganizationSchema = z.object({
   organizationId: z.string().uuid(),
 });
 
-function setSessionCookie(response: Response, token: string, expiresAt: string): void {
-  if (!token) {
-    return;
-  }
-  const config = getAuthConfig();
-  response.cookie(config.cookieName, token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: config.cookieSecure,
-    domain: config.cookieDomain,
-    path: '/',
-    expires: new Date(expiresAt),
-  });
-}
-
 function clearSessionCookie(response: Response): void {
   const config = getAuthConfig();
   response.clearCookie(config.cookieName, {
@@ -84,7 +71,10 @@ function clearSessionCookie(response: Response): void {
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly mfaService: MfaService,
+  ) {}
 
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -112,7 +102,10 @@ export class AuthController {
     @CurrentMeta() meta: RequestMeta,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const result = await this.authService.login(body, meta);
+    const result = await this.mfaService.login(body, meta);
+    if ('mfaRequired' in result) {
+      return result;
+    }
     setSessionCookie(response, result.sessionToken, result.sessionExpiresAt);
     return {
       user: result.user,

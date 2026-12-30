@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import { asPlatformClient, createPrismaClient, withPlatformAccess, type DatabaseClient } from '@scaleon/database';
+import { asPlatformClient, createPrismaClient, withPlatformAccess, type DatabaseClient } from '@scaleos/database';
 import { AppModule } from '../src/app.module';
 import { hashPassword } from '../src/auth/crypto';
 import { syncCsrf } from './helpers';
@@ -12,10 +12,10 @@ const connectionString = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_U
 const suite = connectionString ? describe : describe.skip;
 const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const password = 'Str0ng-Passw0rd!';
-const ownerEmail = `owner-${suffix}@scaleon.test`;
-const outsiderEmail = `outsider-${suffix}@scaleon.test`;
-const inviteeEmail = `invitee-${suffix}@scaleon.test`;
-const platformEmail = `platform-${suffix}@scaleon.test`;
+const ownerEmail = `owner-${suffix}@scaleos.test`;
+const outsiderEmail = `outsider-${suffix}@scaleos.test`;
+const inviteeEmail = `invitee-${suffix}@scaleos.test`;
+const platformEmail = `platform-${suffix}@scaleos.test`;
 
 interface Agent {
   get: (url: string) => request.Test;
@@ -81,7 +81,7 @@ suite('Platform core end-to-end', () => {
     const weak = await request(app.getHttpServer()).post('/api/v1/auth/register').send({
       firstName: 'Weak',
       lastName: 'Password',
-      email: `weak-${suffix}@scaleon.test`,
+      email: `weak-${suffix}@scaleos.test`,
       password: 'short',
     });
     expect(weak.status).toBe(400);

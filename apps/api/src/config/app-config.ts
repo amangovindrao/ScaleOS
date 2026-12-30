@@ -1,4 +1,4 @@
-import { parseApiEnv, type ApiEnv } from '@scaleon/validation';
+import { parseApiEnv, type ApiEnv } from '@scaleos/validation';
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
 

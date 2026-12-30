@@ -1,4 +1,4 @@
--- ScaleOn OS — CRM, lead generation, outreach, follow-ups and integration framework
+-- ScaleOs — CRM, lead generation, outreach, follow-ups and integration framework
 -- Generated from database/schema (Prisma) with the CRM hardening section appended.
 
 CREATE TYPE communication_channel AS ENUM (
@@ -559,7 +559,7 @@ ALTER TABLE "integration_connections"
   ADD COLUMN "connected_at" TIMESTAMPTZ(6);
 
 -- =============================================================================
--- ScaleOn OS CRM hardening (appended to the Prisma-generated DDL)
+-- ScaleOs CRM hardening (appended to the Prisma-generated DDL)
 -- =============================================================================
 
 -- 1. Tenant isolation: forced RLS on all CRM and integration tables ----------

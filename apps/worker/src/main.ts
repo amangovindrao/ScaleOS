@@ -1,10 +1,11 @@
 import './load-env';
 import { Worker, type Job } from 'bullmq';
 import { Redis } from 'ioredis';
-import { parseWorkerEnv, type WorkerEnv } from '@scaleon/validation';
+import { parseWorkerEnv, type WorkerEnv } from '@scaleos/validation';
 import { createJobProcessor, type JobContext } from './processor';
 import { createLogger } from './logger';
 import { handleSystemPing } from './system-handler';
+import { startFlowJobs } from './flow-jobs';
 
 const SYSTEM_QUEUE = 'system';
 
@@ -59,6 +60,14 @@ function main(): void {
     'worker_started',
   );
 
+  const stopFlowJobs = startFlowJobs({
+    databaseUrl: config.DATABASE_URL,
+    production: config.NODE_ENV === 'production',
+    pollMs: config.OUTBOX_POLL_INTERVAL_MS,
+    batch: config.WORKER_CONCURRENCY,
+    logger,
+  });
+
   let shuttingDown = false;
   const shutdown = async (signal: string): Promise<void> => {
     if (shuttingDown) {
@@ -66,6 +75,7 @@ function main(): void {
     }
     shuttingDown = true;
     logger.info({ signal }, 'worker_stopping');
+    await stopFlowJobs();
     await worker.close();
     connection.disconnect();
     logger.info('worker_stopped');

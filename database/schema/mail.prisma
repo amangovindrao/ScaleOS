@@ -1,0 +1,52 @@
+// Connected mailboxes. Every row belongs to one user inside one workspace.
+
+model MailAccount {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  organizationId  String    @map("organization_id") @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  provider        String    @db.VarChar(40)
+  email           String    @db.VarChar(320)
+  displayName     String?   @map("display_name") @db.VarChar(160)
+  imapHost        String    @map("imap_host") @db.VarChar(200)
+  imapPort        Int       @map("imap_port")
+  smtpHost        String    @map("smtp_host") @db.VarChar(200)
+  smtpPort        Int       @map("smtp_port")
+  username        String    @db.VarChar(320)
+  secretEncrypted String    @map("secret_encrypted")
+  status          String    @default("connected") @db.VarChar(20)
+  lastSyncAt      DateTime? @map("last_sync_at") @db.Timestamptz(6)
+  lastError       String?   @map("last_error") @db.VarChar(400)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  messages MailMessage[]
+
+  @@unique([organizationId, userId, email])
+  @@index([organizationId, userId])
+  @@map("mail_accounts")
+}
+
+model MailMessage {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  accountId      String   @map("account_id") @db.Uuid
+  uid            Int
+  folder         String   @default("INBOX") @db.VarChar(80)
+  fromAddress    String   @map("from_address") @db.VarChar(320)
+  toAddress      String   @map("to_address") @db.VarChar(1000)
+  subject        String   @db.VarChar(500)
+  snippet        String   @db.VarChar(400)
+  bodyText       String   @map("body_text")
+  seen           Boolean  @default(false)
+  starred        Boolean  @default(false)
+  category       String   @default("primary") @db.VarChar(20)
+  receivedAt     DateTime @map("received_at") @db.Timestamptz(6)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  account MailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, folder, uid])
+  @@index([organizationId, userId, receivedAt])
+  @@map("mail_messages")
+}

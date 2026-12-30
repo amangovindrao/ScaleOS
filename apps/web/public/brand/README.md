@@ -1,7 +1,8 @@
 # Brand assets
 
-Official ScaleOn OS logo files go here (for example `logo.svg`, `logo-mark.svg`, `favicon.ico`).
+Official ScaleOs logo and favicon files:
 
-Until official assets are supplied, the UI uses a text wordmark and the provisional palette in
-`packages/ui/src/tokens.css`. Replace those token values and add the logo files here when the brand
-kit is available; no starter or placeholder third-party imagery is shipped.
+- `logo.svg` / `logo.png` — Horizontal ScaleOs logo lockup
+- `logo-mark.svg` / `logo-mark.png` — Square ScaleOs icon mark
+- `favicon.ico` — Multi-resolution browser favicon (16x16, 32x32, 48x48)
+- `apple-touch-icon.png` — 180x180 iOS / touch icon

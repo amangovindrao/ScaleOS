@@ -83,7 +83,7 @@ See `docs/CODING_STANDARDS.md`: TypeScript strict, no `any`, no floating money, 
 
 ## 8. Testing locally without Docker
 
-- `database/tests` and DB integration tests accept any `TEST_DATABASE_URL` (e.g., local PostgreSQL). Create a separate database `scaleon_os_test`; apply migrations with `DATABASE_URL=$TEST_DATABASE_URL pnpm db:migrate:deploy`, then seed.
+- `database/tests` and DB integration tests accept any `TEST_DATABASE_URL` (e.g., local PostgreSQL). Create a separate database `scaleos_test`; apply migrations with `DATABASE_URL=$TEST_DATABASE_URL pnpm db:migrate:deploy`, then seed.
 - Unit tests need no database or Redis.
 
 ## 9. Common issues

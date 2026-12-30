@@ -52,7 +52,7 @@ export function getAuthConfig(source: NodeJS.ProcessEnv = process.env): AuthConf
   return {
     sessionTtlMs: readInt(source.AUTH_SESSION_TTL_HOURS, 168, 1, 720) * 60 * 60 * 1000,
     sessionIdleMs: readInt(source.AUTH_SESSION_IDLE_MINUTES, 720, 5, 43_200) * 60 * 1000,
-    cookieName: hostPrefixed(source.AUTH_SESSION_COOKIE_NAME || 'scaleon_session', readBool(source.AUTH_COOKIE_SECURE, nodeEnv === 'production'), source.AUTH_COOKIE_DOMAIN),
+    cookieName: hostPrefixed(source.AUTH_SESSION_COOKIE_NAME || 'scaleos_session', readBool(source.AUTH_COOKIE_SECURE, nodeEnv === 'production'), source.AUTH_COOKIE_DOMAIN),
     cookieSecure: readBool(source.AUTH_COOKIE_SECURE, nodeEnv === 'production'),
     cookieDomain: source.AUTH_COOKIE_DOMAIN || undefined,
     loginMaxAttempts: readInt(source.AUTH_LOGIN_MAX_ATTEMPTS, 5, 3, 20),

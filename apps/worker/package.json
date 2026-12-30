@@ -1,8 +1,8 @@
 {
-  "name": "@scaleon/worker",
+  "name": "@scaleos/worker",
   "version": "0.1.0",
   "private": true,
-  "description": "ScaleOn OS background worker (BullMQ)",
+  "description": "ScaleOs background worker (BullMQ)",
   "main": "dist/main.js",
   "scripts": {
     "dev": "tsx watch src/main.ts",
@@ -12,10 +12,10 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@scaleon/database": "workspace:*",
-    "@scaleon/shared": "workspace:*",
-    "@scaleon/types": "workspace:*",
-    "@scaleon/validation": "workspace:*",
+    "@scaleos/database": "workspace:*",
+    "@scaleos/shared": "workspace:*",
+    "@scaleos/types": "workspace:*",
+    "@scaleos/validation": "workspace:*",
     "bullmq": "^6.9.0",
     "dotenv": "^18.0.0",
     "ioredis": "^6.2.0",

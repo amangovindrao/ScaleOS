@@ -5,13 +5,13 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { withPlatformAccess, type DatabaseClient } from '@scaleon/database';
+import { withPlatformAccess, type DatabaseClient } from '@scaleos/database';
 import {
   AppError,
   ForbiddenError,
   UnauthenticatedError,
   ValidationError,
-} from '@scaleon/shared';
+} from '@scaleos/shared';
 import type { Response } from 'express';
 import { DB_CLIENT, PLATFORM_DB_CLIENT, type PlatformDatabaseClient } from '../database/database.service';
 import {
@@ -21,6 +21,7 @@ import {
 } from './auth-config';
 import {
   CORE_FEATURE_KEY,
+  IGNORE_SESSION_KEY,
   IS_PUBLIC_KEY,
   MEMBER_ACCESS_KEY,
   ORGANIZATION_OPTIONAL_KEY,
@@ -171,8 +172,16 @@ export class AuthGuard implements CanActivate {
     const token = parseCookies(request.headers.cookie)[config.cookieName];
     let auth: AuthContext | null = null;
 
-    if (token) {
-      auth = await this.resolveAuthContext(request, token, requiredPermissions);
+    const ignoreSession =
+      isPublic &&
+      (this.reflector.getAllAndOverride<boolean>(IGNORE_SESSION_KEY, [handler, controllerType]) ?? false);
+    if (token && !ignoreSession) {
+      auth = await this.resolveAuthContext(
+        request,
+        token,
+        requiredPermissions,
+        !workspaceScoped,
+      );
     }
 
     // CSRF: any state-changing request made with a live session must carry that session's token.
@@ -258,6 +267,7 @@ export class AuthGuard implements CanActivate {
     request: AuthenticatedRequest,
     token: string,
     requiredPermissions: string[],
+    outsideWorkspace: boolean,
   ): Promise<AuthContext | null> {
     const session = await this.database.session.findUnique({
       where: { tokenHash: hashToken(token) },
@@ -340,6 +350,8 @@ export class AuthGuard implements CanActivate {
             );
             roleKeys = access.roleKeys;
             organizationPermissions = access.permissions;
+            // Collaborators see only what is marked visible to clients.
+            if (roleKeys.includes('client_collaborator') && !roleKeys.includes('org_owner')) memberType = 'client';
           }
         }
       }
@@ -366,15 +378,18 @@ export class AuthGuard implements CanActivate {
       }
     }
 
-    if (resolved.organizationId && resolved.organizationStatus === 'suspended') {
+    const suspended = Boolean(resolved.organizationId) && resolved.organizationStatus === 'suspended';
+    // Account routes (me, logout, switching workspace, sign-in) keep working without the suspended
+    // workspace, so one suspension cannot lock a person out of their account.
+    if (suspended && (!outsideWorkspace || explicitOrgRequest)) {
       throw new AppError(
         'ORGANIZATION_SUSPENDED',
         403,
-        'This organization is suspended. Contact ScaleOn support.',
+        'This organization is suspended. Contact ScaleOs support.',
       );
     }
 
-    if (resolved.organizationId && resolved.membershipStatus !== 'active') {
+    if (resolved.organizationId && (suspended || resolved.membershipStatus !== 'active')) {
       if (requiredPermissions.length > 0) {
         throw new ForbiddenError('Your membership in this organization is not active');
       }
@@ -389,14 +404,14 @@ export class AuthGuard implements CanActivate {
     }
 
     if (
-      requiredPermissions.length > 0 &&
+      !outsideWorkspace &&
       resolved.organizationId &&
       resolved.organizationStatus !== 'active'
     ) {
       throw new AppError(
         'ORGANIZATION_SUSPENDED',
         403,
-        'This organization is not active yet. Contact ScaleOn support.',
+        'This organization is not active yet. Contact ScaleOs support.',
       );
     }
 

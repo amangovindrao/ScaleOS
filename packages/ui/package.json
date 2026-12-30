@@ -1,8 +1,8 @@
 {
-  "name": "@scaleon/ui",
+  "name": "@scaleos/ui",
   "version": "0.1.0",
   "private": true,
-  "description": "ScaleOn OS design tokens and React UI primitives",
+  "description": "ScaleOs design tokens and React UI primitives",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
@@ -22,7 +22,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@scaleon/shared": "workspace:*"
+    "@scaleos/shared": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.0.0",

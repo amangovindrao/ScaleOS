@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { AppError } from '@scaleon/shared';
+import { AppError } from '@scaleos/shared';
 
 const VERSION = 'v1';
 

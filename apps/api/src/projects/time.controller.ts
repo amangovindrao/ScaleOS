@@ -1,10 +1,17 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta, RequireFeature } from '../auth/auth.types';
+import {
+  CurrentAuth,
+  CurrentMeta,
+  RequirePermissions,
+  type AuthContext,
+  type RequestMeta,
+  RequireFeature,
+} from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { TimeService } from './time.service';
 import { WorkflowsService } from './workflows.service';
-import { FEATURES } from '@scaleon/types';
+import { FEATURES } from '@scaleos/types';
 
 const timeStatusEnum = z.enum(['draft', 'submitted', 'approved', 'rejected']);
 
@@ -13,6 +20,7 @@ const listQuery = z.object({
   taskId: z.string().uuid().optional(),
   userId: z.string().uuid().optional(),
   status: timeStatusEnum.optional(),
+  running: z.enum(['true', 'false']).optional(),
   from: z.string().optional(),
   to: z.string().optional(),
   page: z.coerce.number().int().min(1).default(1),
@@ -47,13 +55,19 @@ export class TimeController {
 
   @RequirePermissions('delivery.time.read')
   @Get()
-  list(@CurrentAuth() auth: AuthContext, @Query(new ZodValidationPipe(listQuery)) query: z.infer<typeof listQuery>) {
+  list(
+    @CurrentAuth() auth: AuthContext,
+    @Query(new ZodValidationPipe(listQuery)) query: z.infer<typeof listQuery>,
+  ) {
     return this.time.list(auth, query);
   }
 
   @RequirePermissions('delivery.time.read')
   @Get('summary')
-  summary(@CurrentAuth() auth: AuthContext, @Query(new ZodValidationPipe(summaryQuery)) query: z.infer<typeof summaryQuery>) {
+  summary(
+    @CurrentAuth() auth: AuthContext,
+    @Query(new ZodValidationPipe(summaryQuery)) query: z.infer<typeof summaryQuery>,
+  ) {
     return this.time.summary(auth, query);
   }
 
@@ -94,7 +108,11 @@ export class TimeController {
 
   @RequirePermissions('delivery.time.approve')
   @Post(':id/approve')
-  approve(@CurrentAuth() auth: AuthContext, @CurrentMeta() meta: RequestMeta, @Param('id') id: string) {
+  approve(
+    @CurrentAuth() auth: AuthContext,
+    @CurrentMeta() meta: RequestMeta,
+    @Param('id') id: string,
+  ) {
     return this.time.decide(auth, meta, id, true);
   }
 

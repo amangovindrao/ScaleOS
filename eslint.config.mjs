@@ -1,4 +1,4 @@
-import { baseConfig, reactConfig } from '@scaleon/config/eslint';
+import { baseConfig, reactConfig } from '@scaleos/config/eslint';
 
 const STORAGE_MESSAGE =
   'Do not use browser storage in the web app. Session state lives in the httpOnly cookie; keep UI state in memory.';
@@ -24,7 +24,7 @@ export default [
   ...baseConfig,
   ...reactConfig,
   {
-    files: ['apps/web/src/**/*.{ts,tsx}'],
+    files: ['apps/web/src/**/*.{ts,tsx}', 'apps/console/src/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-globals': [
         'error',

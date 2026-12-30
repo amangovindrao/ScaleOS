@@ -1,8 +1,8 @@
-# ScaleOn OS — Product Vision
+# ScaleOs — Product Vision
 
 ## 1. Vision statement
 
-**ScaleOn OS is the operating system for modern agencies.** It gives agency leadership, operations, sales, delivery, marketing, finance and HR one shared, permission-aware workspace — and a voice-first AI assistant that can operate that workspace on their behalf.
+**ScaleOs is the operating system for modern agencies.** It gives agency leadership, operations, sales, delivery, marketing, finance and HR one shared, permission-aware workspace — and a voice-first AI assistant that can operate that workspace on their behalf.
 
 Every client, deal, project, campaign, invoice, employee and conversation lives in one place, connected by real data instead of spreadsheets and disconnected tools.
 
@@ -29,7 +29,7 @@ Every client, deal, project, campaign, invoice, employee and conversation lives 
 2. **Multi-tenant SaaS** — strict tenant isolation by organization, with platform-level administration separated from tenant data.
 3. **Permission-aware by design** — every API, AI tool and UI action is evaluated against the same permission model.
 4. **Voice-first AI assistant** — users can speak to the OS: ask questions about their data and execute approved workflows through typed, permission-checked tools. Text chat works too; voice is the first-class interaction.
-5. **Extensible automation** — integrations, webhooks and a workflow engine let each agency adapt ScaleOn OS to how it works.
+5. **Extensible automation** — integrations, webhooks and a workflow engine let each agency adapt ScaleOs to how it works.
 6. **Simple on the surface** — light, clean interface by default; complexity stays behind the scenes.
 7. **Free-first, open-source friendly** — the entire stack can run on open-source software with no mandatory paid dependency.
 
@@ -43,7 +43,7 @@ Every client, deal, project, campaign, invoice, employee and conversation lives 
 - **AI acts through the same rules as people.** Tools enforce permissions, tenant scope and human confirmation for high-impact actions.
 - **White-label friendly.** Product name, logo and brand colours are configuration, not hardcoded UI strings.
 
-## 6. What ScaleOn OS deliberately is not
+## 6. What ScaleOs deliberately is not
 
 - Not a personal to-do app or a single-team tool without organizations.
 - Not a marketplace or a public social network.
@@ -64,7 +64,7 @@ Every client, deal, project, campaign, invoice, employee and conversation lives 
 
 ## 8. Tenancy and roles in one glance
 
-- **Platform level** (ScaleOn staff): operate tenants, plans, entitlements, platform audit.
+- **Platform level** (ScaleOs staff): operate tenants, plans, entitlements, platform audit.
 - **Organization level** (an agency): owner, administrators, managers and employees with granular permissions.
 - **External collaborators** (clients, contractors): scoped access through membership type and role assignment scope.
 

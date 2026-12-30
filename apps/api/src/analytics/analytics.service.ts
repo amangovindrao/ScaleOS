@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { DatabaseClient } from '@scaleon/database';
+import type { DatabaseClient } from '@scaleos/database';
 import { DB_CLIENT } from '../database/database.service';
 import type { AuthContext } from '../auth/auth.types';
 import { withFinanceTenant } from '../finance/finance-shared';
@@ -29,7 +29,7 @@ export class AnalyticsService {
     const previous = previousPeriod(period);
     return withFinanceTenant(this.db, auth, async (tx, orgId) => {
       const todayDate = startOfUtcDay(now).toISOString().slice(0, 10);
-      const [invoicedAgg, previousAgg, collectedAgg, expensesAgg, [openAgg]] = await Promise.all([
+      const [invoicedAgg, previousAgg, collectedAgg, expensesAgg, [openAgg], refundAgg] = await Promise.all([
         tx.financeInvoice.aggregate({
           where: {
             organizationId: orgId,
@@ -49,7 +49,7 @@ export class AnalyticsService {
         tx.financePayment.aggregate({
           where: {
             organizationId: orgId,
-            status: { in: ['recorded', 'pending_verification'] },
+            status: { in: ['recorded', 'pending_verification', 'partially_refunded'] },
             paymentDate: { gte: period.from, lte: period.to },
           },
           _sum: { amount: true },
@@ -68,12 +68,20 @@ export class AnalyticsService {
           FROM "finance_invoices"
           WHERE "organization_id" = ${orgId}::uuid
             AND "status" IN ('issued', 'partially_paid', 'overdue')`,
+        tx.financeRefund.aggregate({
+          where: {
+            organizationId: orgId,
+            status: 'processed',
+            payment: { status: 'partially_refunded', paymentDate: { gte: period.from, lte: period.to } },
+          },
+          _sum: { amount: true },
+        }),
       ]);
       const sumCents = (value: { toString(): string } | null | undefined) =>
         value === null || value === undefined ? 0n : toCents(value);
       const invoiced = formatCents(sumCents(invoicedAgg._sum.total));
       const previousInvoiced = formatCents(sumCents(previousAgg._sum.total));
-      const collected = formatCents(sumCents(collectedAgg._sum.amount));
+      const collected = formatCents(sumCents(collectedAgg._sum.amount) - sumCents(refundAgg._sum.amount));
       const expensesTotal = formatCents(sumCents(expensesAgg._sum.amount));
       const outstanding = sumCents(openAgg?.outstanding);
       const overdue = sumCents(openAgg?.overdue);

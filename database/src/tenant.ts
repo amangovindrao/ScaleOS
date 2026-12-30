@@ -29,7 +29,7 @@ export async function withTenant<T>(
 }
 
 /**
- * A client connected as a login that belongs to `scaleon_rls_bypass`. Only this client can use
+ * A client connected as a login that belongs to `scaleos_rls_bypass`. Only this client can use
  * `withPlatformAccess`; the request client (app login) is blocked by the bypass-guard policies.
  */
 export type PlatformClient = TenantContextClient & { readonly __platformAccess: true };

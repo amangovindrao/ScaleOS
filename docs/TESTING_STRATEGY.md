@@ -30,8 +30,8 @@ Decision record: `docs/DECISIONS/ADR-012-testing-quality.md`. Implementation: Vi
 ```bash
 # Local (example using docker compose from infrastructure/)
 docker compose -f infrastructure/docker-compose.yml up -d postgres valkey
-set DATABASE_URL=postgresql://scaleon:scaleon@localhost:5432/scaleon_os
-set TEST_DATABASE_URL=postgresql://scaleon:scaleon@localhost:5432/scaleon_os_test
+set DATABASE_URL=postgresql://scaleos:scaleos@localhost:5432/scaleos
+set TEST_DATABASE_URL=postgresql://scaleos:scaleos@localhost:5432/scaleos_test
 pnpm db:migrate:deploy   # applies migrations to DATABASE_URL
 pnpm db:seed             # idempotent system data (permissions, roles, features, default settings)
 pnpm test                # unit + DB integration + API tests

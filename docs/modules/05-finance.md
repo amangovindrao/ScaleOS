@@ -1,7 +1,7 @@
 # Module Specifications — Finance
 
 Domain code: `finance`. Delivery phase: **P4** (all modules).
-Money policy: amounts stored as `numeric(18,4)` in transaction currency with ISO-4217 `currency`; all arithmetic in application code uses a decimal library (no floats); rounding per line half-up, document totals from rounded lines. Statutory tax rates are data entered by the organization; ScaleOn OS does not provide tax advice.
+Money policy: amounts stored as `numeric(18,4)` in transaction currency with ISO-4217 `currency`; all arithmetic in application code uses a decimal library (no floats); rounding per line half-up, document totals from rounded lines. Statutory tax rates are data entered by the organization; ScaleOs does not provide tax advice.
 
 ---
 

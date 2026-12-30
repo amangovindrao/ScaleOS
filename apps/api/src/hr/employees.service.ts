@@ -1,12 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Prisma } from '@scaleon/database';
+import { Prisma } from '@scaleos/database';
 import type {
   DatabaseClient,
   EmploymentStatus,
   EmploymentType,
   WorkMode,
-} from '@scaleon/database';
-import { ConflictError, ForbiddenError, NotFoundError } from '@scaleon/shared';
+} from '@scaleos/database';
+import { ConflictError, ForbiddenError, NotFoundError } from '@scaleos/shared';
 import { AuditService } from '../audit/audit.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { DB_CLIENT } from '../database/database.service';

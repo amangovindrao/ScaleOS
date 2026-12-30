@@ -69,8 +69,8 @@ Domain codes: `automation`, `integrations`, `documents`, `billing`, `platform`. 
 
 ### M35 — SaaS Subscription, Billing & Plan Management (`billing.subscription`)
 
-- **Purpose:** Manage ScaleOn OS's own plans, feature entitlements and subscription state for each tenant (platform-level billing, separate from tenant's client invoices in M23).
-- **Target users:** Platform billing/super admin (manage), organization owner (view plan, limits, invoices of ScaleOn), support.
+- **Purpose:** Manage ScaleOs's own plans, feature entitlements and subscription state for each tenant (platform-level billing, separate from tenant's client invoices in M23).
+- **Target users:** Platform billing/super admin (manage), organization owner (view plan, limits, invoices of ScaleOs), support.
 - **Core features:** Plan catalog (name, price, currency, billing interval, included seats, limits, features), per-org subscription (trial, active, past_due, cancelled, suspended), feature entitlements resolution (plan defaults + per-org overrides + expiry), usage metering (seats, storage, AI minutes, workflow runs) with soft/hard limits, trial management, grace periods, dunning state automation, payment-gateway integration in P5 (or manual invoicing/offline billing first since no paid dependency is required).
 - **Data owned (logical):** `plans`, `plan_features`, `subscriptions`, `subscription_events`, `features` (feature catalog), `organization_feature_entitlements`, `usage_records`, `usage_counters`.
 - **Data consumed:** organizations (M36), payment gateway connector (M31, optional).

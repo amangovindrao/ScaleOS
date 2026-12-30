@@ -83,7 +83,7 @@ Note: IP addresses are stored as `text` in Prisma (validated in app) to avoid Pr
 5. `audit_events` immutability trigger (`BEFORE UPDATE OR DELETE` → raise exception).
 6. Indexes for RLS-filtered list access, e.g., `(organization_id, created_at desc, id desc)` on notifications/files/ai_sessions/audit_events.
 
-## 4. Client helpers (`@scaleon/database`)
+## 4. Client helpers (`@scaleos/database`)
 
 | Export | Purpose |
 | --- | --- |
@@ -100,13 +100,13 @@ Important: interactive transactions default timeout 5 s / maxWait 2 s; keep work
 1. Edit `database/schema/*.prisma`.
 2. Generate SQL: `pnpm db:migrate:create -- <migration_name>` (runs `prisma migrate diff --from-migrations database/migrations --to-schema database/schema --script` into a new timestamped folder, or from empty when no migrations exist). Review it.
 3. Append hand-written SQL (RLS, partial indexes, triggers, constraints) for new tenant tables — follow the helper block at the end of `init` migration.
-4. Apply: `pnpm db:migrate:deploy`; verify with tests (`pnpm --filter @scaleon/database test` with `TEST_DATABASE_URL`).
+4. Apply: `pnpm db:migrate:deploy`; verify with tests (`pnpm --filter @scaleos/database test` with `TEST_DATABASE_URL`).
 5. Commit schema + migration together. Never edit applied migrations.
 
 ## 6. Seeding (system data only)
 
 `pnpm db:seed` (idempotent upserts):
-- All permissions from `@scaleon/permissions` catalog into `permissions`.
+- All permissions from `@scaleos/permissions` catalog into `permissions`.
 - Platform roles (`platform_super_admin`, `platform_support_admin`, `platform_billing_admin`) + their `role_permissions` (organization_id NULL). Organization role templates live in code and are cloned per organization at creation (not seeded as org rows).
 - Feature catalog (`features`) + default plan (`plans`/`plan_features`).
 - Platform settings (`product_name`, `support_email`, defaults).

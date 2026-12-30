@@ -1,4 +1,4 @@
--- ScaleOn OS — Prompt 1 platform core extensions
+-- ScaleOs — Prompt 1 platform core extensions
 -- Additive columns only. Row Level Security policies on these tables already exist and
 -- apply unchanged to the new columns.
 

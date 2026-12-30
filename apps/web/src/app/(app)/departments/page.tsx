@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Alert, Badge, Button, Card } from '@scaleon/ui';
+import { Alert, Badge, Button, Card } from '@scaleos/ui';
 import { api, describeError } from '@/lib/api';
 import type { DepartmentView, MemberView, Paginated } from '@/lib/types';
 import { useSession } from '@/components/SessionProvider';
@@ -41,7 +41,14 @@ export default function DepartmentsPage() {
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<DepartmentView | null>(null);
-  const [form, setForm] = useState({ name: '', code: '', description: '', parentDepartmentId: '', managerUserId: '', status: 'active' });
+  const [form, setForm] = useState({
+    name: '',
+    code: '',
+    description: '',
+    parentDepartmentId: '',
+    managerUserId: '',
+    status: 'active',
+  });
   const [saveBusy, setSaveBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [archiving, setArchiving] = useState<DepartmentView | null>(null);
@@ -81,11 +88,21 @@ export default function DepartmentsPage() {
       .catch(() => setMembers([]));
   }, [can]);
 
-  const activeDepartments = useMemo(() => (departments ?? []).filter((dept) => dept.status === 'active'), [departments]);
+  const activeDepartments = useMemo(
+    () => (departments ?? []).filter((dept) => dept.status === 'active'),
+    [departments],
+  );
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ name: '', code: '', description: '', parentDepartmentId: '', managerUserId: '', status: 'active' });
+    setForm({
+      name: '',
+      code: '',
+      description: '',
+      parentDepartmentId: '',
+      managerUserId: '',
+      status: 'active',
+    });
     setSaveError(null);
     setEditorOpen(true);
   };
@@ -156,7 +173,9 @@ export default function DepartmentsPage() {
     setSelectedMembers(new Set());
     setMembersOpen(true);
     try {
-      const response = await api<{ department: DepartmentView; members: DepartmentMember[] }>(`/departments/${department.id}`);
+      const response = await api<{ department: DepartmentView; members: DepartmentMember[] }>(
+        `/departments/${department.id}`,
+      );
       setDepartmentMembers(response.members);
       setSelectedMembers(new Set(response.members.map((member) => member.userId)));
     } catch (err) {
@@ -169,10 +188,13 @@ export default function DepartmentsPage() {
     setMembersBusy(true);
     setMembersError(null);
     try {
-      const response = await api<{ members: DepartmentMember[] }>(`/departments/${membersTarget.id}/members`, {
-        method: 'PUT',
-        body: { userIds: [...selectedMembers] },
-      });
+      const response = await api<{ members: DepartmentMember[] }>(
+        `/departments/${membersTarget.id}/members`,
+        {
+          method: 'PUT',
+          body: { userIds: [...selectedMembers] },
+        },
+      );
       setDepartmentMembers(response.members);
       setNotice(`Updated members for ${membersTarget.name}.`);
       setMembersOpen(false);
@@ -234,29 +256,49 @@ export default function DepartmentsPage() {
                   <tr key={department.id}>
                     <td className="py-3 pr-4">
                       <p className="font-medium text-text">{department.name}</p>
-                      {department.description ? <p className="line-clamp-1 text-xs text-text-muted">{department.description}</p> : null}
+                      {department.description ? (
+                        <p className="line-clamp-1 text-xs text-text-muted">
+                          {department.description}
+                        </p>
+                      ) : null}
                     </td>
-                    <td className="py-3 pr-4 font-mono text-xs text-text-muted">{department.code}</td>
+                    <td className="py-3 pr-4 font-mono text-xs text-text-muted">
+                      {department.code}
+                    </td>
                     <td className="py-3 pr-4">{department.managerName ?? '—'}</td>
                     <td className="py-3 pr-4 tabular-nums">{department.memberCount}</td>
                     <td className="py-3 pr-4 tabular-nums">{department.teamCount}</td>
                     <td className="py-3 pr-4">
-                      <Badge variant={department.status === 'active' ? 'success' : 'neutral'}>{department.status}</Badge>
+                      <Badge variant={department.status === 'active' ? 'success' : 'neutral'}>
+                        {department.status}
+                      </Badge>
                     </td>
                     <td className="py-3 text-right">
                       <div className="inline-flex flex-wrap justify-end gap-2">
                         {canUpdate ? (
                           <>
-                            <button type="button" onClick={() => void openMembers(department)} className="h-9 rounded-md border border-border-strong px-3 text-sm hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-focus-ring">
+                            <button
+                              type="button"
+                              onClick={() => void openMembers(department)}
+                              className="h-9 rounded-md border border-border-strong px-3 text-sm hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-focus-ring"
+                            >
                               Members
                             </button>
-                            <button type="button" onClick={() => openEdit(department)} className="h-9 rounded-md border border-border-strong px-3 text-sm hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-focus-ring">
+                            <button
+                              type="button"
+                              onClick={() => openEdit(department)}
+                              className="h-9 rounded-md border border-border-strong px-3 text-sm hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-focus-ring"
+                            >
                               Edit
                             </button>
                           </>
                         ) : null}
                         {canDelete ? (
-                          <button type="button" onClick={() => setArchiving(department)} className="h-9 rounded-md px-3 text-sm text-danger hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-focus-ring">
+                          <button
+                            type="button"
+                            onClick={() => setArchiving(department)}
+                            className="h-9 rounded-md px-3 text-sm text-danger hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-focus-ring"
+                          >
                             Archive
                           </button>
                         ) : null}
@@ -285,7 +327,13 @@ export default function DepartmentsPage() {
           </>
         }
       >
-        <form id="department-form" onSubmit={(event) => { void save(event); }} className="space-y-4">
+        <form
+          id="department-form"
+          onSubmit={(event) => {
+            void save(event);
+          }}
+          className="space-y-4"
+        >
           {saveError ? <Alert variant="danger">{saveError}</Alert> : null}
           <Field label="Name">
             <input
@@ -303,20 +351,32 @@ export default function DepartmentsPage() {
               <input
                 maxLength={40}
                 value={form.code}
-                onChange={(event) => setForm((prev) => ({ ...prev, code: event.target.value.toUpperCase() }))}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, code: event.target.value.toUpperCase() }))
+                }
                 placeholder="VIDEO"
                 className="h-10 w-full rounded-md border border-border-strong bg-surface px-3 text-sm text-text focus-visible:outline-2 focus-visible:outline-focus-ring"
               />
             </Field>
             <Field label="Status">
-              <select className={selectClass} value={form.status} onChange={(event) => setForm((prev) => ({ ...prev, status: event.target.value }))}>
+              <select
+                className={selectClass}
+                value={form.status}
+                onChange={(event) => setForm((prev) => ({ ...prev, status: event.target.value }))}
+              >
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
               </select>
             </Field>
           </div>
           <Field label="Parent department (optional)">
-            <select className={selectClass} value={form.parentDepartmentId} onChange={(event) => setForm((prev) => ({ ...prev, parentDepartmentId: event.target.value }))}>
+            <select
+              className={selectClass}
+              value={form.parentDepartmentId}
+              onChange={(event) =>
+                setForm((prev) => ({ ...prev, parentDepartmentId: event.target.value }))
+              }
+            >
               <option value="">No parent</option>
               {activeDepartments
                 .filter((dept) => dept.id !== editing?.id)
@@ -328,7 +388,13 @@ export default function DepartmentsPage() {
             </select>
           </Field>
           <Field label="Department manager (optional)">
-            <select className={selectClass} value={form.managerUserId} onChange={(event) => setForm((prev) => ({ ...prev, managerUserId: event.target.value }))}>
+            <select
+              className={selectClass}
+              value={form.managerUserId}
+              onChange={(event) =>
+                setForm((prev) => ({ ...prev, managerUserId: event.target.value }))
+              }
+            >
               <option value="">No manager</option>
               {members.map((member) => (
                 <option key={member.userId} value={member.userId}>
@@ -338,7 +404,14 @@ export default function DepartmentsPage() {
             </select>
           </Field>
           <Field label="Description (optional)">
-            <textarea className={textareaClass} maxLength={2000} value={form.description} onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))} />
+            <textarea
+              className={textareaClass}
+              maxLength={2000}
+              value={form.description}
+              onChange={(event) =>
+                setForm((prev) => ({ ...prev, description: event.target.value }))
+              }
+            />
           </Field>
         </form>
       </Modal>
@@ -369,8 +442,17 @@ export default function DepartmentsPage() {
               const checked = selectedMembers.has(member.userId);
               const alreadyIn = departmentMembers.some((item) => item.userId === member.userId);
               return (
-                <label key={member.userId} className="flex min-h-10 cursor-pointer items-center gap-3 rounded px-2 text-sm hover:bg-surface-subtle">
-                  <input type="checkbox" className="h-4 w-4" checked={checked || alreadyIn} disabled={alreadyIn} onChange={() => toggleMember(member.userId)} />
+                <label
+                  key={member.userId}
+                  className="flex min-h-10 cursor-pointer items-center gap-3 rounded px-2 text-sm hover:bg-surface-subtle"
+                >
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4"
+                    checked={checked || alreadyIn}
+                    disabled={alreadyIn}
+                    onChange={() => toggleMember(member.userId)}
+                  />
                   <span className="flex-1">
                     {fullName(member.firstName, member.lastName, member.email)}
                     <span className="block text-xs text-text-muted">{member.email}</span>

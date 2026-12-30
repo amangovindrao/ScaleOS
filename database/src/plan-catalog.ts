@@ -4,7 +4,7 @@ import {
   LIMITS,
   type CatalogFeatureKey,
   type FeatureFlagKey,
-} from '@scaleon/types';
+} from '@scaleos/types';
 
 /**
  * Plans from dual_panel_plan_v2.md section 6A. Feature sets and limits are starting values for the
@@ -35,7 +35,29 @@ const ALL_FLAGS = FEATURE_CATALOG.filter((feature) => feature.kind === 'flag').m
   (feature) => feature.key as FeatureFlagKey,
 );
 
+/** Brad ships on every plan; the Owner Console decides which of its abilities each plan gets. */
+const BRAD: FeatureFlagKey[] = [
+  FEATURES.bradAssistant,
+  FEATURES.bradVoiceInput,
+  FEATURES.bradSpokenReplies,
+  FEATURES.bradWakeWord,
+  FEATURES.bradClientsLeads,
+  FEATURES.bradSales,
+  FEATURES.bradProjectsTasks,
+  FEATURES.bradTime,
+  FEATURES.bradFinance,
+  FEATURES.bradReports,
+  FEATURES.bradWebSearch,
+  FEATURES.bradReadPage,
+  FEATURES.bradWeatherNews,
+  FEATURES.bradEmailDraft,
+  FEATURES.bradEmailSend,
+  FEATURES.bradMemory,
+  FEATURES.bradHistory,
+];
+
 const FREELANCER_FREE: FeatureFlagKey[] = [
+  ...BRAD,
   FEATURES.crmBasic,
   FEATURES.salesProposalsContracts,
   FEATURES.salesServiceCatalog,
@@ -127,6 +149,7 @@ export const PLAN_CATALOG: readonly PlanSeed[] = [
       [LIMITS.activeProjects]: 10,
       [LIMITS.storageMb]: 1024,
       [LIMITS.aiRequestsMonthly]: 0,
+      [LIMITS.bradRequestsMonthly]: 100,
     }),
   },
   {
@@ -143,6 +166,7 @@ export const PLAN_CATALOG: readonly PlanSeed[] = [
       [LIMITS.seats]: 3,
       [LIMITS.storageMb]: 10240,
       [LIMITS.aiRequestsMonthly]: 500,
+      [LIMITS.bradRequestsMonthly]: 1000,
     }),
   },
   {
@@ -159,6 +183,7 @@ export const PLAN_CATALOG: readonly PlanSeed[] = [
       [LIMITS.seats]: 10,
       [LIMITS.storageMb]: 51200,
       [LIMITS.aiRequestsMonthly]: 2000,
+      [LIMITS.bradRequestsMonthly]: 3000,
     }),
   },
   {
@@ -175,6 +200,7 @@ export const PLAN_CATALOG: readonly PlanSeed[] = [
       [LIMITS.seats]: 50,
       [LIMITS.storageMb]: 204800,
       [LIMITS.aiRequestsMonthly]: 10000,
+      [LIMITS.bradRequestsMonthly]: 10000,
     }),
   },
   {

@@ -6,7 +6,7 @@ Implemented foundations: `database/schema/*.prisma`, RLS section of `database/mi
 ## 1. Tenant model
 
 - **Tenant = Organization** (one agency). Everything a tenant owns carries `organization_id uuid not null`.
-- **Platform** is the SaaS operator level (ScaleOn staff). Platform staff are `users` with platform-scope role assignments (`user_role_assignments.organization_id IS NULL`), not members of tenant organizations.
+- **Platform** is the SaaS operator level (ScaleOs staff). Platform staff are `users` with platform-scope role assignments (`user_role_assignments.organization_id IS NULL`), not members of tenant organizations.
 - **Global tables (no `organization_id`, no RLS):** `users`, `user_profiles`, `user_auth_accounts`, `sessions`, `auth_tokens`, `permissions`, `features`, `plans`, `plan_features`, `platform_settings`, `processed_events`. These contain identity or catalog data shared by design.
 - **Platform-scoped rows inside tenant-shaped tables:** system roles (`roles.organization_id IS NULL`, `scope = platform`), platform assignments, platform audit rows, global outbox events. They are only visible through explicit platform access.
 - **Hybrid future path:** the schema is deployment-agnostic; a dedicated database per enterprise tenant uses the same migrations and code with a different `DATABASE_URL`.
@@ -61,7 +61,7 @@ CREATE POLICY "<table>_tenant_isolation" ON "<table>"
   WITH CHECK ( ... same expression ... );
 ```
 - `FORCE` means even the table owner (the application's DB role) is subject to the policy.
-- The bypass GUC is set **only** by `withPlatformAccess` in `@scaleon/database`, used for: login email lookup, organization resolution by slug, platform admin operations, seeds, and platform event queries. Every use is visible in code review and the helper is intentionally explicit.
+- The bypass GUC is set **only** by `withPlatformAccess` in `@scaleos/database`, used for: login email lookup, organization resolution by slug, platform admin operations, seeds, and platform event queries. Every use is visible in code review and the helper is intentionally explicit.
 
 ## 4. Tenant resolution edge cases
 
@@ -104,6 +104,6 @@ API-level isolation tests (tenant switch, IDOR attempts, client-portal cross-cli
 - **Membership is the only path to tenant data.** The API resolves the active organization from the session's `active_organization_id` or the `x-organization-id` request header; the header value is verified against an active `organization_memberships` row for the authenticated user on every request. Knowing an organization ID is not sufficient (403/404).
 - **Switching**: `GET /organizations` lists only organizations the user belongs to; `POST /auth/switch-organization { organizationId }` validates membership and updates the session's active organization. Suspended organizations and suspended memberships are rejected.
 - **Tenant-scoped queries**: every organization-owned read/write in the Prompt 1 services is filtered by the resolved `organizationId` from the auth context (never from a body/query parameter), and foreign resources return 404 rather than leaking existence. The database migration keeps forced RLS as a second layer.
-- **ScaleOn's own organization** is a normal organization created through the API by its owner; no special tenant is seeded, and the platform super-admin layer is separate from organization roles.
+- **ScaleOs's own organization** is a normal organization created through the API by its owner; no special tenant is seeded, and the platform super-admin layer is separate from organization roles.
 - **Invitations** are bound to the invited email; accepting requires signing in (or registering) with that email; tokens are hashed, single-use and expire after `AUTH_INVITATION_TTL_HOURS`.
 - **Tenant isolation tests** in `apps/api/test/platform-core.e2e.test.ts`: organization A cannot read, modify or delete organization B's departments/teams; cross-tenant switch and header access are rejected; audit logs and lists only contain the active organization's records.

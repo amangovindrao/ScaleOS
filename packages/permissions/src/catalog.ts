@@ -1,4 +1,4 @@
-import type { PermissionScope } from '@scaleon/types';
+import type { PermissionScope } from '@scaleos/types';
 
 export interface PermissionDefinition {
   key: string;

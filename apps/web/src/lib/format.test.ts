@@ -12,23 +12,32 @@ import {
 
 describe('formatMoney', () => {
   it('formats whole amounts without decimals', () => {
-    expect(formatMoney(18500, { currency: 'USD', locale: 'en-US' })).toBe('$18,500');
+    expect(formatMoney('18500', { currency: 'USD', locale: 'en-US' })).toBe('$18,500');
   });
 
   it('keeps cents when present', () => {
-    expect(formatMoney(1250.5, { currency: 'USD', locale: 'en-US' })).toBe('$1,250.50');
+    expect(formatMoney('1250.5', { currency: 'USD', locale: 'en-US' })).toBe('$1,250.50');
+    expect(formatMoney(125050n, { currency: 'USD', locale: 'en-US' })).toBe('$1,250.50');
+  });
+
+  it('keeps amounts beyond float precision exact', () => {
+    expect(formatMoney('90071992547409.93', { currency: 'USD', locale: 'en-US' })).toBe(
+      '$90,071,992,547,409.93',
+    );
   });
 
   it('uses Indian grouping and the rupee sign for INR in en-IN', () => {
-    expect(formatMoney(185000, { currency: 'INR', locale: 'en-IN' })).toBe('₹1,85,000');
+    expect(formatMoney('185000', { currency: 'INR', locale: 'en-IN' })).toBe('₹1,85,000');
   });
 
   it('has a compact form for tight spaces', () => {
-    expect(formatMoney(18500, { currency: 'USD', locale: 'en-US', compact: true })).toBe('$18.5K');
+    expect(formatMoney('18500', { currency: 'USD', locale: 'en-US', compact: true })).toBe(
+      '$18.5K',
+    );
   });
 
-  it('falls back to USD for an invalid code and treats NaN as zero', () => {
-    expect(formatMoney(Number.NaN, { currency: 'usd!', locale: 'en-US' })).toBe('$0');
+  it('falls back to USD for an invalid code and treats malformed input as zero', () => {
+    expect(formatMoney('abc', { currency: 'usd!', locale: 'en-US' })).toBe('$0');
   });
 });
 

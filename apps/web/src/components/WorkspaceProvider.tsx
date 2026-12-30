@@ -43,11 +43,17 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     try {
       const [response, entitlements] = await Promise.all([
         api<{ organization: OrganizationDetail }>('/organizations/current'),
-        api<{ entitlements: Array<{ key: string; enabled: boolean }> }>('/organizations/current/entitlements').catch(() => null),
+        api<{ entitlements: Array<{ key: string; enabled: boolean }> }>(
+          '/organizations/current/entitlements',
+        ).catch(() => null),
       ]);
       setOrganization(response.organization);
       setEnabledFeatures(
-        entitlements ? new Set(entitlements.entitlements.filter((item) => item.enabled).map((item) => item.key)) : null,
+        entitlements
+          ? new Set(
+              entitlements.entitlements.filter((item) => item.enabled).map((item) => item.key),
+            )
+          : null,
       );
       setLoadedFor(organizationId);
     } catch (err) {

@@ -5,7 +5,7 @@
 
 ## Context
 
-Users sign in with email + password and may optionally link OAuth accounts. The app is a multi-tenant SaaS with a separate client portal, optional client collaboration, mobile browsers, and a strict requirement: **sessions must be revocable immediately** (account suspension, password change, "logout everywhere", role/tenant changes). ScaleOn OS has its own organization/membership/RBAC model; any auth library that owns organizations would duplicate or conflict with it.
+Users sign in with email + password and may optionally link OAuth accounts. The app is a multi-tenant SaaS with a separate client portal, optional client collaboration, mobile browsers, and a strict requirement: **sessions must be revocable immediately** (account suspension, password change, "logout everywhere", role/tenant changes). ScaleOs has its own organization/membership/RBAC model; any auth library that owns organizations would duplicate or conflict with it.
 
 ## Options
 
@@ -21,7 +21,7 @@ Users sign in with email + password and may optionally link OAuth accounts. The 
 Choose **A**, implemented in Prompt 1 inside the API (`AuthModule`):
 
 - **Passwords:** Argon2id (`@node-rs/argon2` or equivalent maintained binding; parameters calibrated against OWASP guidance, memory ≥ 19 MiB, iterations ≥ 2, parallelism 1, rehash on login when parameters change). No password ever logged or stored reversibly.
-- **Sessions:** opaque token (≥ 256 bits from CSPRNG), only SHA-256 hash stored in `sessions.token_hash`; cookie `scaleon_session` with `HttpOnly`, `Secure` (non-local), `SameSite=Lax`, path `/`, expiry aligned with DB `expires_at`; sliding renewal with absolute cap. Session row stores `active_organization_id`, IP, user agent, `last_used_at`, `revoked_at`.
+- **Sessions:** opaque token (≥ 256 bits from CSPRNG), only SHA-256 hash stored in `sessions.token_hash`; cookie `scaleos_session` with `HttpOnly`, `Secure` (non-local), `SameSite=Lax`, path `/`, expiry aligned with DB `expires_at`; sliding renewal with absolute cap. Session row stores `active_organization_id`, IP, user agent, `last_used_at`, `revoked_at`.
 - **Revocation:** logout deletes/revokes session; password reset/change revokes all other sessions; suspension (`users.status` or membership `status`) blocks requests immediately; organisation switch validates active membership.
 - **Sign-up & verification:** email verification token (hashed, single-use, expiring) in `auth_tokens`; password reset via same table with purpose discriminator; generic responses to avoid account enumeration.
 - **Brute-force protection:** per-account + per-IP rate limits, temporary lockout with exponential backoff, audit events for failures.

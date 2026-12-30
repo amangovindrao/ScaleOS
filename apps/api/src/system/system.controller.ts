@@ -1,5 +1,5 @@
 import { Controller, Get, Inject } from '@nestjs/common';
-import type { SystemInfoResponse } from '@scaleon/types';
+import type { SystemInfoResponse } from '@scaleos/types';
 import { API_RELEASE, API_VERSION } from '../common/constants';
 import { APP_CONFIG, type AppConfig } from '../config/app-config';
 import { Public } from '../auth/auth.types';

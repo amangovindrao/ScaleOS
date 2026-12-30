@@ -11,14 +11,14 @@ Legend: **R** = required for that app; **O** = optional with default; **–** = 
 | `NODE_ENV` | O | O | O | `development` | `development` \| `test` \| `production` |
 | `API_PORT` | O | – | – | `3001` | API listen port |
 | `API_HOST` | O | – | – | `0.0.0.0` | API bind address |
-| `DATABASE_URL` | **R** | – | **R** | `postgresql://scaleon:scaleon@localhost:5432/scaleon_os?schema=public` | Runtime DB connection |
+| `DATABASE_URL` | **R** | – | **R** | `postgresql://scaleos:scaleos@localhost:5432/scaleos?schema=public` | Runtime DB connection |
 | `REDIS_URL` | O | – | **R** | `redis://localhost:6379` | Valkey/Redis-protocol server; when unset API reports queue `not_configured` in `/readyz` |
 | `CORS_ORIGINS` | O | – | – | `http://localhost:3000` | Comma-separated allowlist; empty = same-origin only |
 | `LOG_LEVEL` | O | – | O | `info` | `fatal` \| `error` \| `warn` \| `info` \| `debug` \| `trace` |
-| `TRUST_PROXY` | O | – | – | `false` | Enable when behind a reverse proxy (client IP for rate limit/audit) |
+| `TRUST_PROXY` | O | – | – | `false` | Enable when one reverse proxy sits in front and sets `X-Forwarded-For`. Only that single hop is trusted (client IP for rate limits, audit and e-signatures) |
 | `RATE_LIMIT_TTL_MS` | O | – | – | `60000` | Global rate-limit window |
 | `RATE_LIMIT_LIMIT` | O | – | – | `300` | Requests per window per client |
-| `PLATFORM_PRODUCT_NAME` | O | – | – | `ScaleOn OS` | Default seeded into `platform_settings` |
+| `PLATFORM_PRODUCT_NAME` | O | – | – | `ScaleOs` | Default seeded into `platform_settings` |
 | `PLATFORM_SUPPORT_EMAIL` | O | – | – | `support@example.com` | Placeholder seeded into platform settings |
 | `DEFAULT_LOCALE` | O | – | – | `en-IN` | HTTP `Accept-Language` fallback |
 | `DEFAULT_TIMEZONE` | O | – | – | `Asia/Kolkata` | Used when creating organization settings |
@@ -29,7 +29,7 @@ Legend: **R** = required for that app; **O** = optional with default; **–** = 
 
 | Variable | Default | Notes |
 | --- | --- | --- |
-| `SESSION_COOKIE_NAME` | `scaleon_session` | Cookie name |
+| `SESSION_COOKIE_NAME` | `scaleos_session` | Cookie name |
 | `SESSION_IDLE_TIMEOUT_MINUTES` | `480` | Sliding idle expiry |
 | `SESSION_ABSOLUTE_TIMEOUT_DAYS` | `30` | Hard cap |
 | `AUTH_MAX_LOGIN_ATTEMPTS` | `5` | Lockout threshold |
@@ -41,7 +41,7 @@ Legend: **R** = required for that app; **O** = optional with default; **–** = 
 | Variable | Web | Default | Notes |
 | --- | --- | --- | --- |
 | `API_INTERNAL_URL` | O | `http://localhost:3001` | Server-side rewrite target for `/api/*` (not exposed to browser) |
-| `NEXT_PUBLIC_APP_NAME` | O | `ScaleOn OS` | Browser-visible product name fallback; authoritative name comes from `/api/v1/system/info` |
+| `NEXT_PUBLIC_APP_NAME` | O | `ScaleOs` | Browser-visible product name fallback; authoritative name comes from `/api/v1/system/info` |
 | `NEXT_PUBLIC_API_BASE_URL` | O | `/api/v1` | Browser base path (same-origin proxy) |
 | `PORT` | O | `3000` | Next.js port |
 
@@ -73,7 +73,7 @@ Legend: **R** = required for that app; **O** = optional with default; **–** = 
 | `SMTP_PORT` | `587` | |
 | `SMTP_SECURE` | `false` | `true` for implicit TLS (465) |
 | `SMTP_USER` / `SMTP_PASSWORD` | empty | Secret |
-| `EMAIL_FROM` | `ScaleOn OS <no-reply@scaleon.local>` | Sender |
+| `EMAIL_FROM` | `ScaleOs <no-reply@scaleos.local>` | Sender |
 
 ## AI & voice (P5; reserved)
 
@@ -108,7 +108,7 @@ Legend: **R** = required for that app; **O** = optional with default; **–** = 
 | `APP_WEB_URL` | `http://localhost:3000` | Allowed origin for same-origin CSRF check; base for links in emails (invitations, resets) |
 | `API_INTERNAL_URL` | `http://localhost:3001` | Next.js rewrite target for `/api/*` (web app) |
 | `AUTH_SESSION_TTL_HOURS` | `168` | Session lifetime (absolute expiry) |
-| `AUTH_SESSION_COOKIE_NAME` | `scaleon_session` | Session cookie name |
+| `AUTH_SESSION_COOKIE_NAME` | `scaleos_session` | Session cookie name |
 | `AUTH_COOKIE_SECURE` | `false` | Set `true` behind HTTPS in production |
 | `AUTH_COOKIE_DOMAIN` | empty | Optional cookie domain |
 | `AUTH_LOGIN_MAX_ATTEMPTS` | `5` | Failed logins before per-account lockout |
@@ -118,6 +118,6 @@ Legend: **R** = required for that app; **O** = optional with default; **–** = 
 | `AUTH_DEV_RETURN_TOKENS` | `false` | Development only (ignored in production): return reset token / invitation URL in API responses when no email provider is configured |
 | `EMAIL_PROVIDER` | `none` | `none` or `resend`. With `none`, password-reset and invitation emails are reported as not configured |
 | `RESEND_API_KEY` | empty | Required when `EMAIL_PROVIDER=resend` |
-| `EMAIL_FROM` | `ScaleOn OS <no-reply@example.com>` | Sender address when email is enabled |
+| `EMAIL_FROM` | `ScaleOs <no-reply@example.com>` | Sender address when email is enabled |
 
 Invitation and password-reset delivery requires `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` and `EMAIL_FROM`; until configured the UI states that email is not set up instead of claiming an email was sent.

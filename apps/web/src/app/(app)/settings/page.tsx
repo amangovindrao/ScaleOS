@@ -2,11 +2,13 @@
 
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Alert, Badge, Button, Card } from '@scaleon/ui';
+import { Alert, Badge, Button, Card } from '@scaleos/ui';
 import { api, buildQuery, describeError } from '@/lib/api';
 import type { AuditEventView, OrganizationDetail, Paginated } from '@/lib/types';
 import { useSession } from '@/components/SessionProvider';
 import { useWorkspace } from '@/components/WorkspaceProvider';
+import { BradSettings } from '@/components/brad/BradSettings';
+import { useTheme } from '@/components/ThemeProvider';
 import { panelModeFromOrganization, type PanelMode } from '@/lib/panel';
 import {
   ConfirmDialog,
@@ -22,7 +24,16 @@ import {
   textareaClass,
 } from '@/components/ui';
 
-type Tab = 'general' | 'localization' | 'branding' | 'team' | 'notifications' | 'security' | 'integrations' | 'audit';
+type Tab =
+  | 'general'
+  | 'localization'
+  | 'branding'
+  | 'team'
+  | 'notifications'
+  | 'security'
+  | 'integrations'
+  | 'audit'
+  | 'brad';
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'general', label: 'General' },
@@ -33,15 +44,40 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'security', label: 'Security' },
   { id: 'integrations', label: 'Integrations' },
   { id: 'audit', label: 'Audit log' },
+  { id: 'brad', label: 'Brad' },
 ];
 
 interface SettingsResponse {
-  localization: { timezone: string; locale: string; currency: string; dateFormat: string; timeFormat: '12h' | '24h' };
-  branding: { brandName: string | null; brandPrimaryColor: string | null; brandSecondaryColor: string | null; logoUrl: string | null };
+  localization: {
+    timezone: string;
+    locale: string;
+    currency: string;
+    dateFormat: string;
+    timeFormat: '12h' | '24h';
+  };
+  branding: {
+    brandName: string | null;
+    brandPrimaryColor: string | null;
+    brandSecondaryColor: string | null;
+    logoUrl: string | null;
+  };
   teamDefaults: { defaultRoleKey: string | null };
-  notifications: { emailEnabled?: boolean; inAppEnabled?: boolean; digestFrequency?: 'instant' | 'daily' | 'weekly' };
+  notifications: {
+    emailEnabled?: boolean;
+    inAppEnabled?: boolean;
+    digestFrequency?: 'instant' | 'daily' | 'weekly';
+    slackWebhookUrl?: string | null;
+    telegramBotToken?: string | null;
+    telegramChatId?: string | null;
+  };
   security: {
-    passwordPolicy: { minLength: number; requireUppercase: boolean; requireLowercase: boolean; requireNumber: boolean; requireSymbol: boolean };
+    passwordPolicy: {
+      minLength: number;
+      requireUppercase: boolean;
+      requireLowercase: boolean;
+      requireNumber: boolean;
+      requireSymbol: boolean;
+    };
     session: { ttlHours?: number; idleTimeoutMinutes?: number; singleSession?: boolean };
     loginRestrictions: { allowedEmailDomains?: string[]; requireStrongPassword?: boolean };
   } | null;
@@ -60,12 +96,15 @@ const inputClass =
   'h-10 w-full rounded-md border border-border-strong bg-surface px-3 text-sm text-text placeholder:text-text-subtle focus-visible:outline-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-60';
 
 function SettingsView() {
+  const { theme, setTheme } = useTheme();
   const searchParams = useSearchParams();
   const { can, me } = useSession();
   const workspace = useWorkspace();
   const [workspaceType, setWorkspaceType] = useState<PanelMode>('agency');
   const initialTab = (searchParams.get('tab') as Tab | null) ?? 'general';
-  const [tab, setTab] = useState<Tab>(TABS.some((item) => item.id === initialTab) ? initialTab : 'general');
+  const [tab, setTab] = useState<Tab>(
+    TABS.some((item) => item.id === initialTab) ? initialTab : 'general',
+  );
 
   const canManageOrg = can('platform.organization.manage');
   const canManageSecurity = can('platform.security.manage');
@@ -92,10 +131,28 @@ function SettingsView() {
     country: '',
     logoUrl: '',
   });
-  const [localization, setLocalization] = useState({ timezone: 'Asia/Kolkata', locale: 'en-IN', currency: 'INR', dateFormat: 'dd MMM yyyy', timeFormat: '12h' as '12h' | '24h' });
-  const [branding, setBranding] = useState({ brandName: '', brandPrimaryColor: '', brandSecondaryColor: '', logoUrl: '' });
+  const [localization, setLocalization] = useState({
+    timezone: 'Asia/Kolkata',
+    locale: 'en-IN',
+    currency: 'INR',
+    dateFormat: 'dd MMM yyyy',
+    timeFormat: '12h' as '12h' | '24h',
+  });
+  const [branding, setBranding] = useState({
+    brandName: '',
+    brandPrimaryColor: '',
+    brandSecondaryColor: '',
+    logoUrl: '',
+  });
   const [defaultRoleKey, setDefaultRoleKey] = useState('');
-  const [notifications, setNotifications] = useState({ emailEnabled: true, inAppEnabled: true, digestFrequency: 'daily' as 'instant' | 'daily' | 'weekly' });
+  const [notifications, setNotifications] = useState({
+    emailEnabled: true,
+    inAppEnabled: true,
+    digestFrequency: 'daily' as 'instant' | 'daily' | 'weekly',
+    slackWebhookUrl: '',
+    telegramBotToken: '',
+    telegramChatId: '',
+  });
   const [security, setSecurity] = useState({
     minLength: 10,
     requireUppercase: true,
@@ -117,7 +174,11 @@ function SettingsView() {
   const [integrations, setIntegrations] = useState<IntegrationView[] | null>(null);
   const [integrationError, setIntegrationError] = useState<string | null>(null);
   const [integrationOpen, setIntegrationOpen] = useState(false);
-  const [integrationForm, setIntegrationForm] = useState({ providerKey: '', name: '', secretRef: '' });
+  const [integrationForm, setIntegrationForm] = useState({
+    providerKey: '',
+    name: '',
+    secretRef: '',
+  });
   const [integrationBusy, setIntegrationBusy] = useState(false);
   const [disconnecting, setDisconnecting] = useState<IntegrationView | null>(null);
 
@@ -160,6 +221,9 @@ function SettingsView() {
         emailEnabled: settingsResponse.notifications.emailEnabled ?? true,
         inAppEnabled: settingsResponse.notifications.inAppEnabled ?? true,
         digestFrequency: settingsResponse.notifications.digestFrequency ?? 'daily',
+        slackWebhookUrl: settingsResponse.notifications.slackWebhookUrl ?? '',
+        telegramBotToken: settingsResponse.notifications.telegramBotToken ?? '',
+        telegramChatId: settingsResponse.notifications.telegramChatId ?? '',
       });
       if (settingsResponse.security) {
         setSecurity({
@@ -171,7 +235,9 @@ function SettingsView() {
           ttlHours: settingsResponse.security.session.ttlHours ?? 168,
           idleTimeoutMinutes: settingsResponse.security.session.idleTimeoutMinutes ?? 0,
           singleSession: settingsResponse.security.session.singleSession ?? false,
-          allowedEmailDomains: (settingsResponse.security.loginRestrictions.allowedEmailDomains ?? []).join(', '),
+          allowedEmailDomains: (
+            settingsResponse.security.loginRestrictions.allowedEmailDomains ?? []
+          ).join(', '),
         });
       }
     } catch (err) {
@@ -199,7 +265,11 @@ function SettingsView() {
     if (!can('platform.audit.read')) return;
     setAuditLoading(true);
     try {
-      setAudit(await api<Paginated<AuditEventView>>(`/organizations/current/audit-logs${buildQuery({ page: auditPage, pageSize: 20, action: auditAction.trim() })}`));
+      setAudit(
+        await api<Paginated<AuditEventView>>(
+          `/organizations/current/audit-logs${buildQuery({ page: auditPage, pageSize: 20, action: auditAction.trim() })}`,
+        ),
+      );
     } catch (err) {
       setError(describeError(err));
     } finally {
@@ -213,8 +283,10 @@ function SettingsView() {
       return;
     }
     try {
-      const response = await api<{ items: IntegrationView[] }>('/organizations/current/integrations');
-      setIntegrations(response.items);
+      const response = await api<{ items: IntegrationView[] }>(
+        '/organizations/current/integrations',
+      );
+      setIntegrations(Array.isArray(response.items) ? response.items : []);
       setIntegrationError(null);
     } catch (err) {
       setIntegrationError(describeError(err));
@@ -230,14 +302,20 @@ function SettingsView() {
     return () => clearTimeout(handle);
   }, [tab, loadAudit, loadIntegrations]);
 
-  const saveSection = async (section: 'general' | 'localization' | 'branding' | 'team' | 'notifications', body: Record<string, unknown>) => {
+  const saveSection = async (
+    section: 'general' | 'localization' | 'branding' | 'team' | 'notifications',
+    body: Record<string, unknown>,
+  ) => {
     setSaving(true);
     setNotice(null);
     setError(null);
     try {
       await api('/organizations/current/settings', { method: 'PATCH', body: { [section]: body } });
       if (section === 'general' && org && workspaceType !== panelModeFromOrganization(org)) {
-        await api('/organizations/current/workspace-type', { method: 'POST', body: { workspaceType } });
+        await api('/organizations/current/workspace-type', {
+          method: 'POST',
+          body: { workspaceType },
+        });
       }
       setNotice('Settings saved.');
       await load();
@@ -287,7 +365,9 @@ function SettingsView() {
           session: {
             ttlHours: security.ttlHours,
             singleSession: security.singleSession,
-            ...(security.idleTimeoutMinutes >= 5 ? { idleTimeoutMinutes: security.idleTimeoutMinutes } : {}),
+            ...(security.idleTimeoutMinutes >= 5
+              ? { idleTimeoutMinutes: security.idleTimeoutMinutes }
+              : {}),
           },
           loginRestrictions: {
             allowedEmailDomains: security.allowedEmailDomains
@@ -313,7 +393,11 @@ function SettingsView() {
     try {
       await api('/organizations/current/integrations', {
         method: 'POST',
-        body: { providerKey: integrationForm.providerKey.trim(), name: integrationForm.name.trim(), secretRef: integrationForm.secretRef.trim() || null },
+        body: {
+          providerKey: integrationForm.providerKey.trim(),
+          name: integrationForm.name.trim(),
+          secretRef: integrationForm.secretRef.trim() || null,
+        },
       });
       setIntegrationOpen(false);
       setIntegrationForm({ providerKey: '', name: '', secretRef: '' });
@@ -348,11 +432,22 @@ function SettingsView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Organization settings" description={org ? `Configure ${org.name}: profile, localization, branding, security and integrations.` : undefined} />
+      <PageHeader
+        title="Organization settings"
+        description={
+          org
+            ? `Configure ${org.name}: profile, localization, branding, security and integrations.`
+            : undefined
+        }
+      />
       {notice ? <Alert variant="success">{notice}</Alert> : null}
       {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : null}
 
-      <div className="flex flex-wrap gap-1 rounded-lg border border-border bg-surface p-1" role="tablist" aria-label="Settings sections">
+      <div
+        className="flex flex-wrap gap-1 rounded-lg border border-border bg-surface p-1"
+        role="tablist"
+        aria-label="Settings sections"
+      >
         {TABS.map((item) => (
           <button
             key={item.id}
@@ -361,7 +456,9 @@ function SettingsView() {
             aria-selected={tab === item.id}
             onClick={() => setTab(item.id)}
             className={`h-9 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-focus-ring ${
-              tab === item.id ? 'bg-primary-soft text-primary' : 'text-text-muted hover:bg-surface-subtle'
+              tab === item.id
+                ? 'bg-primary-soft text-primary'
+                : 'text-text-muted hover:bg-surface-subtle'
             }`}
           >
             {item.label}
@@ -371,54 +468,177 @@ function SettingsView() {
 
       {tab === 'general' ? (
         <Card>
-          <form onSubmit={submitGeneral} className="space-y-4">
+          <h2 className="font-semibold">Theme</h2>
+          <p className="mt-1 text-sm text-text-muted">This also changes Brad and the rest of ScaleOs.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {(['light', 'dark', 'system'] as const).map((choice) => (
+              <Button
+                key={choice}
+                type="button"
+                size="sm"
+                variant={theme === choice ? 'primary' : 'secondary'}
+                onClick={() => setTheme(choice)}
+              >
+                {choice === 'system' ? 'System default' : choice === 'light' ? 'Light' : 'Dark'}
+              </Button>
+            ))}
+          </div>
+          <form onSubmit={submitGeneral} className="mt-6 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Organization name">
-                <input required minLength={2} maxLength={200} className={inputClass} value={general.name} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, name: event.target.value }))} />
+                <input
+                  required
+                  minLength={2}
+                  maxLength={200}
+                  className={inputClass}
+                  value={general.name}
+                  disabled={!canManageOrg}
+                  onChange={(event) =>
+                    setGeneral((prev) => ({ ...prev, name: event.target.value }))
+                  }
+                />
               </Field>
-              <Field label="Workspace type" hint="Sets the menu and home screen for everyone in this workspace.">
-                <select className={selectClass} value={workspaceType} disabled={!canManageOrg} onChange={(event) => setWorkspaceType(event.target.value as PanelMode)}>
+              <Field
+                label="Workspace type"
+                hint="Sets the menu and home screen for everyone in this workspace."
+              >
+                <select
+                  className={selectClass}
+                  value={workspaceType}
+                  disabled={!canManageOrg}
+                  onChange={(event) => setWorkspaceType(event.target.value as PanelMode)}
+                >
                   <option value="freelancer">Solo freelancer</option>
                   <option value="agency">Agency or team</option>
                 </select>
               </Field>
               <Field label="Business type">
-                <input className={inputClass} value={general.businessType} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, businessType: event.target.value }))} placeholder="Marketing agency" />
+                <input
+                  className={inputClass}
+                  value={general.businessType}
+                  disabled={!canManageOrg}
+                  onChange={(event) =>
+                    setGeneral((prev) => ({ ...prev, businessType: event.target.value }))
+                  }
+                  placeholder="Marketing agency"
+                />
               </Field>
               <Field label="Website">
-                <input className={inputClass} value={general.website} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, website: event.target.value }))} placeholder="https://example.com" />
+                <input
+                  className={inputClass}
+                  value={general.website}
+                  disabled={!canManageOrg}
+                  onChange={(event) =>
+                    setGeneral((prev) => ({ ...prev, website: event.target.value }))
+                  }
+                  placeholder="https://example.com"
+                />
               </Field>
               <Field label="Logo URL">
-                <input className={inputClass} value={general.logoUrl} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, logoUrl: event.target.value }))} placeholder="https://example.com/logo.png" />
+                <input
+                  className={inputClass}
+                  value={general.logoUrl}
+                  disabled={!canManageOrg}
+                  onChange={(event) =>
+                    setGeneral((prev) => ({ ...prev, logoUrl: event.target.value }))
+                  }
+                  placeholder="https://example.com/logo.png"
+                />
               </Field>
               <Field label="Contact email">
-                <input type="email" className={inputClass} value={general.contactEmail} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, contactEmail: event.target.value }))} />
+                <input
+                  type="email"
+                  className={inputClass}
+                  value={general.contactEmail}
+                  disabled={!canManageOrg}
+                  onChange={(event) =>
+                    setGeneral((prev) => ({ ...prev, contactEmail: event.target.value }))
+                  }
+                />
               </Field>
               <Field label="Contact phone">
-                <input className={inputClass} value={general.contactPhone} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, contactPhone: event.target.value }))} />
+                <input
+                  className={inputClass}
+                  value={general.contactPhone}
+                  disabled={!canManageOrg}
+                  onChange={(event) =>
+                    setGeneral((prev) => ({ ...prev, contactPhone: event.target.value }))
+                  }
+                />
               </Field>
             </div>
             <Field label="Description">
-              <textarea className={textareaClass} maxLength={2000} value={general.description} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, description: event.target.value }))} />
+              <textarea
+                className={textareaClass}
+                maxLength={2000}
+                value={general.description}
+                disabled={!canManageOrg}
+                onChange={(event) =>
+                  setGeneral((prev) => ({ ...prev, description: event.target.value }))
+                }
+              />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Address line 1">
-                <input className={inputClass} value={general.addressLine1} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, addressLine1: event.target.value }))} />
+                <input
+                  className={inputClass}
+                  value={general.addressLine1}
+                  disabled={!canManageOrg}
+                  onChange={(event) =>
+                    setGeneral((prev) => ({ ...prev, addressLine1: event.target.value }))
+                  }
+                />
               </Field>
               <Field label="Address line 2">
-                <input className={inputClass} value={general.addressLine2} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, addressLine2: event.target.value }))} />
+                <input
+                  className={inputClass}
+                  value={general.addressLine2}
+                  disabled={!canManageOrg}
+                  onChange={(event) =>
+                    setGeneral((prev) => ({ ...prev, addressLine2: event.target.value }))
+                  }
+                />
               </Field>
               <Field label="City">
-                <input className={inputClass} value={general.city} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, city: event.target.value }))} />
+                <input
+                  className={inputClass}
+                  value={general.city}
+                  disabled={!canManageOrg}
+                  onChange={(event) =>
+                    setGeneral((prev) => ({ ...prev, city: event.target.value }))
+                  }
+                />
               </Field>
               <Field label="State">
-                <input className={inputClass} value={general.state} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, state: event.target.value }))} />
+                <input
+                  className={inputClass}
+                  value={general.state}
+                  disabled={!canManageOrg}
+                  onChange={(event) =>
+                    setGeneral((prev) => ({ ...prev, state: event.target.value }))
+                  }
+                />
               </Field>
               <Field label="Postal code">
-                <input className={inputClass} value={general.postalCode} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, postalCode: event.target.value }))} />
+                <input
+                  className={inputClass}
+                  value={general.postalCode}
+                  disabled={!canManageOrg}
+                  onChange={(event) =>
+                    setGeneral((prev) => ({ ...prev, postalCode: event.target.value }))
+                  }
+                />
               </Field>
               <Field label="Country code" hint="Two-letter ISO code such as IN or US.">
-                <input className={inputClass} maxLength={2} value={general.country} disabled={!canManageOrg} onChange={(event) => setGeneral((prev) => ({ ...prev, country: event.target.value.toUpperCase() }))} />
+                <input
+                  className={inputClass}
+                  maxLength={2}
+                  value={general.country}
+                  disabled={!canManageOrg}
+                  onChange={(event) =>
+                    setGeneral((prev) => ({ ...prev, country: event.target.value.toUpperCase() }))
+                  }
+                />
               </Field>
             </div>
             {canManageOrg ? (
@@ -426,7 +646,9 @@ function SettingsView() {
                 Save general settings
               </Button>
             ) : (
-              <p className="text-sm text-text-muted">You have read-only access to organization settings.</p>
+              <p className="text-sm text-text-muted">
+                You have read-only access to organization settings.
+              </p>
             )}
           </form>
         </Card>
@@ -443,16 +665,51 @@ function SettingsView() {
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Time zone">
-                <input className={inputClass} value={localization.timezone} disabled={!canManageOrg} onChange={(event) => setLocalization((prev) => ({ ...prev, timezone: event.target.value }))} placeholder="Asia/Kolkata" />
+                <input
+                  className={inputClass}
+                  value={localization.timezone}
+                  disabled={!canManageOrg}
+                  onChange={(event) =>
+                    setLocalization((prev) => ({ ...prev, timezone: event.target.value }))
+                  }
+                  placeholder="Asia/Kolkata"
+                />
               </Field>
               <Field label="Language / locale">
-                <input className={inputClass} value={localization.locale} disabled={!canManageOrg} onChange={(event) => setLocalization((prev) => ({ ...prev, locale: event.target.value }))} placeholder="en-IN" />
+                <input
+                  className={inputClass}
+                  value={localization.locale}
+                  disabled={!canManageOrg}
+                  onChange={(event) =>
+                    setLocalization((prev) => ({ ...prev, locale: event.target.value }))
+                  }
+                  placeholder="en-IN"
+                />
               </Field>
               <Field label="Currency">
-                <input className={inputClass} maxLength={3} value={localization.currency} disabled={!canManageOrg} onChange={(event) => setLocalization((prev) => ({ ...prev, currency: event.target.value.toUpperCase() }))} placeholder="INR" />
+                <input
+                  className={inputClass}
+                  maxLength={3}
+                  value={localization.currency}
+                  disabled={!canManageOrg}
+                  onChange={(event) =>
+                    setLocalization((prev) => ({
+                      ...prev,
+                      currency: event.target.value.toUpperCase(),
+                    }))
+                  }
+                  placeholder="INR"
+                />
               </Field>
               <Field label="Date format">
-                <select className={selectClass} value={localization.dateFormat} disabled={!canManageOrg} onChange={(event) => setLocalization((prev) => ({ ...prev, dateFormat: event.target.value }))}>
+                <select
+                  className={selectClass}
+                  value={localization.dateFormat}
+                  disabled={!canManageOrg}
+                  onChange={(event) =>
+                    setLocalization((prev) => ({ ...prev, dateFormat: event.target.value }))
+                  }
+                >
                   <option value="dd MMM yyyy">dd MMM yyyy</option>
                   <option value="DD/MM/YYYY">DD/MM/YYYY</option>
                   <option value="MM/DD/YYYY">MM/DD/YYYY</option>
@@ -460,7 +717,17 @@ function SettingsView() {
                 </select>
               </Field>
               <Field label="Time format">
-                <select className={selectClass} value={localization.timeFormat} disabled={!canManageOrg} onChange={(event) => setLocalization((prev) => ({ ...prev, timeFormat: event.target.value as '12h' | '24h' }))}>
+                <select
+                  className={selectClass}
+                  value={localization.timeFormat}
+                  disabled={!canManageOrg}
+                  onChange={(event) =>
+                    setLocalization((prev) => ({
+                      ...prev,
+                      timeFormat: event.target.value as '12h' | '24h',
+                    }))
+                  }
+                >
                   <option value="12h">12-hour</option>
                   <option value="24h">24-hour</option>
                 </select>
@@ -490,25 +757,76 @@ function SettingsView() {
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Organization display name">
-                <input className={inputClass} value={branding.brandName} disabled={!canManageOrg} onChange={(event) => setBranding((prev) => ({ ...prev, brandName: event.target.value }))} placeholder="Northstar Digital" />
+                <input
+                  className={inputClass}
+                  value={branding.brandName}
+                  disabled={!canManageOrg}
+                  onChange={(event) =>
+                    setBranding((prev) => ({ ...prev, brandName: event.target.value }))
+                  }
+                  placeholder="Northstar Digital"
+                />
               </Field>
               <Field label="Organization logo URL" hint="Saved in General settings.">
-                <input className={inputClass} value={branding.logoUrl} disabled onChange={(event) => setBranding((prev) => ({ ...prev, logoUrl: event.target.value }))} />
+                <input
+                  className={inputClass}
+                  value={branding.logoUrl}
+                  disabled
+                  onChange={(event) =>
+                    setBranding((prev) => ({ ...prev, logoUrl: event.target.value }))
+                  }
+                />
               </Field>
               <Field label="Primary brand color">
                 <div className="flex gap-2">
-                  <input type="color" aria-label="Pick primary color" className="h-10 w-12 rounded border border-border-strong" value={branding.brandPrimaryColor || '#2563eb'} disabled={!canManageOrg} onChange={(event) => setBranding((prev) => ({ ...prev, brandPrimaryColor: event.target.value }))} />
-                  <input className={inputClass} value={branding.brandPrimaryColor} disabled={!canManageOrg} onChange={(event) => setBranding((prev) => ({ ...prev, brandPrimaryColor: event.target.value }))} placeholder="#2563eb" />
+                  <input
+                    type="color"
+                    aria-label="Pick primary color"
+                    className="h-10 w-12 rounded border border-border-strong"
+                    value={branding.brandPrimaryColor || '#2563eb'}
+                    disabled={!canManageOrg}
+                    onChange={(event) =>
+                      setBranding((prev) => ({ ...prev, brandPrimaryColor: event.target.value }))
+                    }
+                  />
+                  <input
+                    className={inputClass}
+                    value={branding.brandPrimaryColor}
+                    disabled={!canManageOrg}
+                    onChange={(event) =>
+                      setBranding((prev) => ({ ...prev, brandPrimaryColor: event.target.value }))
+                    }
+                    placeholder="#2563eb"
+                  />
                 </div>
               </Field>
               <Field label="Secondary brand color">
                 <div className="flex gap-2">
-                  <input type="color" aria-label="Pick secondary color" className="h-10 w-12 rounded border border-border-strong" value={branding.brandSecondaryColor || '#64748b'} disabled={!canManageOrg} onChange={(event) => setBranding((prev) => ({ ...prev, brandSecondaryColor: event.target.value }))} />
-                  <input className={inputClass} value={branding.brandSecondaryColor} disabled={!canManageOrg} onChange={(event) => setBranding((prev) => ({ ...prev, brandSecondaryColor: event.target.value }))} placeholder="#64748b" />
+                  <input
+                    type="color"
+                    aria-label="Pick secondary color"
+                    className="h-10 w-12 rounded border border-border-strong"
+                    value={branding.brandSecondaryColor || '#64748b'}
+                    disabled={!canManageOrg}
+                    onChange={(event) =>
+                      setBranding((prev) => ({ ...prev, brandSecondaryColor: event.target.value }))
+                    }
+                  />
+                  <input
+                    className={inputClass}
+                    value={branding.brandSecondaryColor}
+                    disabled={!canManageOrg}
+                    onChange={(event) =>
+                      setBranding((prev) => ({ ...prev, brandSecondaryColor: event.target.value }))
+                    }
+                    placeholder="#64748b"
+                  />
                 </div>
               </Field>
             </div>
-            <p className="text-sm text-text-muted">White-label options will build on these brand settings in a later phase.</p>
+            <p className="text-sm text-text-muted">
+              White-label options will build on these brand settings in a later phase.
+            </p>
             {canManageOrg ? (
               <Button type="submit" loading={saving}>
                 Save branding
@@ -527,8 +845,16 @@ function SettingsView() {
               void saveSection('team', { defaultRoleKey: defaultRoleKey || null });
             }}
           >
-            <Field label="Default role for new members" hint="Used as the starting role when inviting a new member.">
-              <select className={selectClass} value={defaultRoleKey} disabled={!canManageOrg} onChange={(event) => setDefaultRoleKey(event.target.value)}>
+            <Field
+              label="Default role for new members"
+              hint="Used as the starting role when inviting a new member."
+            >
+              <select
+                className={selectClass}
+                value={defaultRoleKey}
+                disabled={!canManageOrg}
+                onChange={(event) => setDefaultRoleKey(event.target.value)}
+              >
                 <option value="">No default</option>
                 {roles.map((role) => (
                   <option key={role.key} value={role.key}>
@@ -537,7 +863,9 @@ function SettingsView() {
                 ))}
               </select>
             </Field>
-            <p className="text-sm text-text-muted">Departments and teams are managed on their own pages in the navigation.</p>
+            <p className="text-sm text-text-muted">
+              Departments and teams are managed on their own pages in the navigation.
+            </p>
             {canManageOrg ? (
               <Button type="submit" loading={saving}>
                 Save team defaults
@@ -557,22 +885,85 @@ function SettingsView() {
             }}
           >
             <label className="flex min-h-10 items-center gap-3 text-sm">
-              <input type="checkbox" className="h-4 w-4" checked={notifications.emailEnabled} disabled={!canManageOrg} onChange={(event) => setNotifications((prev) => ({ ...prev, emailEnabled: event.target.checked }))} />
+              <input
+                type="checkbox"
+                className="h-4 w-4"
+                checked={notifications.emailEnabled}
+                disabled={!canManageOrg}
+                onChange={(event) =>
+                  setNotifications((prev) => ({ ...prev, emailEnabled: event.target.checked }))
+                }
+              />
               Organization email notifications
             </label>
             <label className="flex min-h-10 items-center gap-3 text-sm">
-              <input type="checkbox" className="h-4 w-4" checked={notifications.inAppEnabled} disabled={!canManageOrg} onChange={(event) => setNotifications((prev) => ({ ...prev, inAppEnabled: event.target.checked }))} />
+              <input
+                type="checkbox"
+                className="h-4 w-4"
+                checked={notifications.inAppEnabled}
+                disabled={!canManageOrg}
+                onChange={(event) =>
+                  setNotifications((prev) => ({ ...prev, inAppEnabled: event.target.checked }))
+                }
+              />
               In-app notifications
             </label>
             <Field label="Digest frequency">
-              <select className={selectClass} value={notifications.digestFrequency} disabled={!canManageOrg} onChange={(event) => setNotifications((prev) => ({ ...prev, digestFrequency: event.target.value as 'instant' | 'daily' | 'weekly' }))}>
+              <select
+                className={selectClass}
+                value={notifications.digestFrequency}
+                disabled={!canManageOrg}
+                onChange={(event) =>
+                  setNotifications((prev) => ({
+                    ...prev,
+                    digestFrequency: event.target.value as 'instant' | 'daily' | 'weekly',
+                  }))
+                }
+              >
                 <option value="instant">Instant</option>
                 <option value="daily">Daily</option>
                 <option value="weekly">Weekly</option>
               </select>
             </Field>
+            <Field label="Slack incoming webhook">
+              <input
+                className="h-10 w-full rounded-md border border-border-strong px-3 text-sm"
+                value={notifications.slackWebhookUrl}
+                disabled={!canManageOrg}
+                placeholder="https://hooks.slack.com/services/..."
+                onChange={(event) =>
+                  setNotifications((prev) => ({ ...prev, slackWebhookUrl: event.target.value }))
+                }
+              />
+            </Field>
+            <Field label="Telegram bot token">
+              <input
+                className="h-10 w-full rounded-md border border-border-strong px-3 text-sm"
+                value={notifications.telegramBotToken}
+                disabled={!canManageOrg}
+                onChange={(event) =>
+                  setNotifications((prev) => ({ ...prev, telegramBotToken: event.target.value }))
+                }
+              />
+            </Field>
+            <Field label="Telegram chat id">
+              <input
+                className="h-10 w-full rounded-md border border-border-strong px-3 text-sm"
+                value={notifications.telegramChatId}
+                disabled={!canManageOrg}
+                onChange={(event) =>
+                  setNotifications((prev) => ({ ...prev, telegramChatId: event.target.value }))
+                }
+              />
+            </Field>
             <p className="text-xs text-text-subtle">
-              Email delivery is {me?.flags.emailDeliveryConfigured ? 'configured on this server.' : 'not configured on this server, so only in-app notifications can be used.'}
+              Slack and Telegram receive the same connect and deadline reminders Brad speaks.
+            </p>
+            <p className="text-xs text-text-subtle">
+              Email delivery is{' '}
+              {me?.flags.emailDeliveryConfigured
+                ? 'configured on this server.'
+                : 'not configured on this server, so only in-app notifications can be used.'}
             </p>
             {canManageOrg ? (
               <Button type="submit" loading={saving}>
@@ -587,17 +978,50 @@ function SettingsView() {
         <div className="space-y-6">
           {settings?.security ? (
             <Card>
-              <form onSubmit={(event) => { void submitSecurity(event); }} className="space-y-5">
+              <form
+                onSubmit={(event) => {
+                  void submitSecurity(event);
+                }}
+                className="space-y-5"
+              >
                 <fieldset>
                   <legend className="text-sm font-semibold text-text">Password policy</legend>
                   <div className="mt-3 grid gap-4 sm:grid-cols-2">
                     <Field label="Minimum length">
-                      <input type="number" min={8} max={128} className={inputClass} value={security.minLength} disabled={!canManageSecurity} onChange={(event) => setSecurity((prev) => ({ ...prev, minLength: Number(event.target.value) }))} />
+                      <input
+                        type="number"
+                        min={8}
+                        max={128}
+                        className={inputClass}
+                        value={security.minLength}
+                        disabled={!canManageSecurity}
+                        onChange={(event) =>
+                          setSecurity((prev) => ({
+                            ...prev,
+                            minLength: Number(event.target.value),
+                          }))
+                        }
+                      />
                     </Field>
                     <div className="grid grid-cols-2 gap-2 text-sm">
-                      {(['requireUppercase', 'requireLowercase', 'requireNumber', 'requireSymbol'] as const).map((key) => (
+                      {(
+                        [
+                          'requireUppercase',
+                          'requireLowercase',
+                          'requireNumber',
+                          'requireSymbol',
+                        ] as const
+                      ).map((key) => (
                         <label key={key} className="flex min-h-10 items-center gap-2">
-                          <input type="checkbox" className="h-4 w-4" checked={security[key]} disabled={!canManageSecurity} onChange={(event) => setSecurity((prev) => ({ ...prev, [key]: event.target.checked }))} />
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4"
+                            checked={security[key]}
+                            disabled={!canManageSecurity}
+                            onChange={(event) =>
+                              setSecurity((prev) => ({ ...prev, [key]: event.target.checked }))
+                            }
+                          />
                           {key.replace('require', 'Require ').toLowerCase()}
                         </label>
                       ))}
@@ -608,22 +1032,70 @@ function SettingsView() {
                   <legend className="text-sm font-semibold text-text">Sessions</legend>
                   <div className="mt-3 grid gap-4 sm:grid-cols-2">
                     <Field label="Session lifetime (hours)">
-                      <input type="number" min={1} max={720} className={inputClass} value={security.ttlHours} disabled={!canManageSecurity} onChange={(event) => setSecurity((prev) => ({ ...prev, ttlHours: Number(event.target.value) }))} />
+                      <input
+                        type="number"
+                        min={1}
+                        max={720}
+                        className={inputClass}
+                        value={security.ttlHours}
+                        disabled={!canManageSecurity}
+                        onChange={(event) =>
+                          setSecurity((prev) => ({ ...prev, ttlHours: Number(event.target.value) }))
+                        }
+                      />
                     </Field>
-                    <Field label="Idle timeout (minutes)" hint="Leave 0 to use the server default. Minimum 5 when set.">
-                      <input type="number" min={0} max={10080} className={inputClass} value={security.idleTimeoutMinutes} disabled={!canManageSecurity} onChange={(event) => setSecurity((prev) => ({ ...prev, idleTimeoutMinutes: Number(event.target.value) }))} />
+                    <Field
+                      label="Idle timeout (minutes)"
+                      hint="Leave 0 to use the server default. Minimum 5 when set."
+                    >
+                      <input
+                        type="number"
+                        min={0}
+                        max={10080}
+                        className={inputClass}
+                        value={security.idleTimeoutMinutes}
+                        disabled={!canManageSecurity}
+                        onChange={(event) =>
+                          setSecurity((prev) => ({
+                            ...prev,
+                            idleTimeoutMinutes: Number(event.target.value),
+                          }))
+                        }
+                      />
                     </Field>
                   </div>
                   <label className="mt-3 flex min-h-10 items-center gap-2 text-sm">
-                    <input type="checkbox" className="h-4 w-4" checked={security.singleSession} disabled={!canManageSecurity} onChange={(event) => setSecurity((prev) => ({ ...prev, singleSession: event.target.checked }))} />
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4"
+                      checked={security.singleSession}
+                      disabled={!canManageSecurity}
+                      onChange={(event) =>
+                        setSecurity((prev) => ({ ...prev, singleSession: event.target.checked }))
+                      }
+                    />
                     Allow only one active session per user
                   </label>
                 </fieldset>
                 <fieldset>
                   <legend className="text-sm font-semibold text-text">Login restrictions</legend>
                   <div className="mt-3">
-                    <Field label="Allowed email domains" hint="Comma-separated, e.g. agency.com, partner.com. Leave blank to allow any domain.">
-                      <input className={inputClass} value={security.allowedEmailDomains} disabled={!canManageSecurity} onChange={(event) => setSecurity((prev) => ({ ...prev, allowedEmailDomains: event.target.value }))} placeholder="agency.com" />
+                    <Field
+                      label="Allowed email domains"
+                      hint="Comma-separated, e.g. agency.com, partner.com. Leave blank to allow any domain."
+                    >
+                      <input
+                        className={inputClass}
+                        value={security.allowedEmailDomains}
+                        disabled={!canManageSecurity}
+                        onChange={(event) =>
+                          setSecurity((prev) => ({
+                            ...prev,
+                            allowedEmailDomains: event.target.value,
+                          }))
+                        }
+                        placeholder="agency.com"
+                      />
                     </Field>
                   </div>
                 </fieldset>
@@ -632,12 +1104,17 @@ function SettingsView() {
                     Save security settings
                   </Button>
                 ) : (
-                  <p className="text-sm text-text-muted">You need the security management permission to change these settings.</p>
+                  <p className="text-sm text-text-muted">
+                    You need the security management permission to change these settings.
+                  </p>
                 )}
               </form>
             </Card>
           ) : (
-            <EmptyState title="Security settings are restricted" description="Your role can view the organization but not its security configuration." />
+            <EmptyState
+              title="Security settings are restricted"
+              description="Your role can view the organization but not its security configuration."
+            />
           )}
         </div>
       ) : null}
@@ -648,31 +1125,49 @@ function SettingsView() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-text">Integrations</h2>
-                <p className="text-sm text-text-muted">Configure connection entries. Connections stay disconnected until a real provider handshake is completed.</p>
+                <p className="text-sm text-text-muted">
+                  Configure connection entries. Connections stay disconnected until a real provider
+                  handshake is completed.
+                </p>
               </div>
-              {can('integrations.connections.create') ? <Button onClick={() => setIntegrationOpen(true)}>Add integration</Button> : null}
+              {can('integrations.connections.create') ? (
+                <Button onClick={() => setIntegrationOpen(true)}>Add integration</Button>
+              ) : null}
             </div>
           }
         >
           {integrationError ? <Alert variant="danger">{integrationError}</Alert> : null}
           {integrations === null ? (
             <TableSkeleton rows={3} />
-          ) : integrations.length === 0 ? (
-            <EmptyState title="No integrations configured" description="Add a provider entry to store its configuration and a reference to its credentials. Raw secrets are never stored here." />
+          ) : !Array.isArray(integrations) || integrations.length === 0 ? (
+            <EmptyState
+              title="No integrations configured"
+              description="Add a provider entry to store its configuration and a reference to its credentials. Raw secrets are never stored here."
+            />
           ) : (
             <ul className="divide-y divide-border">
               {integrations.map((integration) => (
-                <li key={integration.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <li
+                  key={integration.id}
+                  className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+                >
                   <div>
                     <p className="font-medium text-text">{integration.name}</p>
                     <p className="text-xs text-text-muted">
-                      {integration.providerKey} · {integration.secretRef ? 'Credential reference saved' : 'No credential reference'}
+                      {integration.providerKey} ·{' '}
+                      {integration.secretRef
+                        ? 'Credential reference saved'
+                        : 'No credential reference'}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge variant="neutral">{integration.status}</Badge>
                     {can('integrations.connections.delete') ? (
-                      <button type="button" onClick={() => setDisconnecting(integration)} className="h-9 rounded-md px-3 text-sm text-danger hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-focus-ring">
+                      <button
+                        type="button"
+                        onClick={() => setDisconnecting(integration)}
+                        className="h-9 rounded-md px-3 text-sm text-danger hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-focus-ring"
+                      >
                         Disconnect
                       </button>
                     ) : null}
@@ -684,23 +1179,39 @@ function SettingsView() {
         </Card>
       ) : null}
 
+      {tab === 'brad' ? <BradSettings /> : null}
+
       {tab === 'audit' ? (
         <Card
           header={
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <label className="flex-1 text-sm">
                 <span className="mb-1 block font-medium text-text">Filter by action</span>
-                <input className={inputClass} value={auditAction} onChange={(event) => { setAuditAction(event.target.value); setAuditPage(1); }} placeholder="e.g. member.invited" />
+                <input
+                  className={inputClass}
+                  value={auditAction}
+                  onChange={(event) => {
+                    setAuditAction(event.target.value);
+                    setAuditPage(1);
+                  }}
+                  placeholder="e.g. member.invited"
+                />
               </label>
             </div>
           }
         >
           {!can('platform.audit.read') ? (
-            <EmptyState title="Audit log access is restricted" description="Ask an organization owner for the audit log viewing permission." />
+            <EmptyState
+              title="Audit log access is restricted"
+              description="Ask an organization owner for the audit log viewing permission."
+            />
           ) : auditLoading && !audit ? (
             <TableSkeleton />
           ) : !audit || audit.items.length === 0 ? (
-            <EmptyState title="No audit events" description="Security and administration actions will appear here as they happen." />
+            <EmptyState
+              title="No audit events"
+              description="Security and administration actions will appear here as they happen."
+            />
           ) : (
             <div className="space-y-4">
               <div className="overflow-x-auto">
@@ -721,14 +1232,23 @@ function SettingsView() {
                           {event.resourceType}
                           {event.resourceId ? ` · ${event.resourceId.slice(0, 8)}` : ''}
                         </td>
-                        <td className="py-3 pr-4 text-text-muted">{event.actorUserId ?? event.actorType}</td>
-                        <td className="py-3 pr-4 text-text-muted">{formatDateTime(event.createdAt)}</td>
+                        <td className="py-3 pr-4 text-text-muted">
+                          {event.actorUserId ?? event.actorType}
+                        </td>
+                        <td className="py-3 pr-4 text-text-muted">
+                          {formatDateTime(event.createdAt)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              <Pagination page={audit.page} pageSize={audit.pageSize} total={audit.total} onPage={setAuditPage} />
+              <Pagination
+                page={audit.page}
+                pageSize={audit.pageSize}
+                total={audit.total}
+                onPage={setAuditPage}
+              />
             </div>
           )}
         </Card>
@@ -749,15 +1269,52 @@ function SettingsView() {
           </>
         }
       >
-        <form id="integration-form" onSubmit={(event) => { void createIntegration(event); }} className="space-y-4">
+        <form
+          id="integration-form"
+          onSubmit={(event) => {
+            void createIntegration(event);
+          }}
+          className="space-y-4"
+        >
           <Field label="Provider key" hint="Lowercase identifier such as google_ads or resend.">
-            <input required minLength={2} maxLength={60} className={inputClass} value={integrationForm.providerKey} onChange={(event) => setIntegrationForm((prev) => ({ ...prev, providerKey: event.target.value.toLowerCase() }))} />
+            <input
+              required
+              minLength={2}
+              maxLength={60}
+              className={inputClass}
+              value={integrationForm.providerKey}
+              onChange={(event) =>
+                setIntegrationForm((prev) => ({
+                  ...prev,
+                  providerKey: event.target.value.toLowerCase(),
+                }))
+              }
+            />
           </Field>
           <Field label="Display name">
-            <input required minLength={2} maxLength={120} className={inputClass} value={integrationForm.name} onChange={(event) => setIntegrationForm((prev) => ({ ...prev, name: event.target.value }))} />
+            <input
+              required
+              minLength={2}
+              maxLength={120}
+              className={inputClass}
+              value={integrationForm.name}
+              onChange={(event) =>
+                setIntegrationForm((prev) => ({ ...prev, name: event.target.value }))
+              }
+            />
           </Field>
-          <Field label="Credential reference (optional)" hint="A reference such as vault://google-ads-production. Never paste a raw secret.">
-            <input maxLength={200} className={inputClass} value={integrationForm.secretRef} onChange={(event) => setIntegrationForm((prev) => ({ ...prev, secretRef: event.target.value }))} />
+          <Field
+            label="Credential reference (optional)"
+            hint="A reference such as vault://google-ads-production. Never paste a raw secret."
+          >
+            <input
+              maxLength={200}
+              className={inputClass}
+              value={integrationForm.secretRef}
+              onChange={(event) =>
+                setIntegrationForm((prev) => ({ ...prev, secretRef: event.target.value }))
+              }
+            />
           </Field>
         </form>
       </Modal>
@@ -765,7 +1322,11 @@ function SettingsView() {
       <ConfirmDialog
         open={Boolean(disconnecting)}
         title="Disconnect integration"
-        message={disconnecting ? `Disconnect ${disconnecting.name}? Its stored configuration is removed.` : ''}
+        message={
+          disconnecting
+            ? `Disconnect ${disconnecting.name}? Its stored configuration is removed.`
+            : ''
+        }
         confirmLabel="Disconnect"
         onConfirm={() => void disconnectIntegration()}
         onCancel={() => setDisconnecting(null)}

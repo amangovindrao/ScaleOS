@@ -1,4 +1,4 @@
-import { THEME_STORAGE_KEY } from '@scaleon/shared';
+import { THEME_STORAGE_KEY } from '@scaleos/shared';
 
 export { THEME_STORAGE_KEY };
 
@@ -39,7 +39,7 @@ export function applyThemeClass(
   }
 }
 
-export const THEME_CHANGE_EVENT = 'scaleon-theme-change';
+export const THEME_CHANGE_EVENT = 'scaleos-theme-change';
 
 export function readStoredTheme(): ThemePreference {
   try {

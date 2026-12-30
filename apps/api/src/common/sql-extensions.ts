@@ -1,4 +1,4 @@
-import type { TenantTransaction } from '@scaleon/database';
+import type { TenantTransaction } from '@scaleos/database';
 
 export interface OrganizationProfile {
   description: string | null;

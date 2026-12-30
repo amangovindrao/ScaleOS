@@ -1,4 +1,4 @@
--- ScaleOn OS — Phase 3: project management, task engine, team collaboration,
+-- ScaleOs — Phase 3: project management, task engine, team collaboration,
 -- time tracking and workflow automation.
 -- DDL matches database/schema/projects.prisma; tenant hardening appended below.
 
@@ -582,7 +582,7 @@ ALTER TABLE "workflow_runs" ADD CONSTRAINT "workflow_runs_organization_id_fkey" 
 ALTER TABLE "workflow_runs" ADD CONSTRAINT "workflow_runs_rule_id_fkey" FOREIGN KEY ("rule_id") REFERENCES "workflow_rules"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- =============================================================================
--- ScaleOn OS Phase 3 tenant hardening
+-- ScaleOs Phase 3 tenant hardening
 -- =============================================================================
 DO $$
 DECLARE

@@ -9,9 +9,11 @@ import {
   type BadgeVariant,
   type ButtonSize,
   type ButtonVariant,
-} from '@scaleon/ui';
+} from '@scaleos/ui';
 import { ApiClientError, describeError } from '@/lib/api';
+import { humanize } from '@/lib/flow';
 import { formatMoney } from '@/lib/format';
+import type { MoneyValue } from '@/lib/money';
 import { Icon, type IconName } from './icons';
 
 /* ------------------------------------------------------------------ page structure */
@@ -43,7 +45,7 @@ export function PageHeader({
           </Link>
         ) : null}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="font-display text-2xl font-bold tracking-tight text-text sm:text-3xl">
+          <h1 className="min-w-0 break-words font-display text-2xl font-bold tracking-tight text-text sm:text-3xl">
             {title}
           </h1>
           {meta}
@@ -250,7 +252,7 @@ export function Money({
   compact,
   className,
 }: {
-  amount: number;
+  amount: MoneyValue | null | undefined;
   currency: string;
   locale?: string;
   compact?: boolean;
@@ -266,59 +268,56 @@ export function Money({
   );
 }
 
-export type StatusKey =
-  | 'paid'
-  | 'due'
-  | 'overdue'
-  | 'draft'
-  | 'sent'
-  | 'signed'
-  | 'active'
-  | 'onboarding'
-  | 'paused'
-  | 'completed'
-  | 'archived';
-
-const STATUS: Record<StatusKey, { label: string; variant: BadgeVariant }> = {
-  paid: { label: 'Paid', variant: 'paid' },
-  due: { label: 'Due', variant: 'due' },
-  overdue: { label: 'Overdue', variant: 'overdue' },
-  draft: { label: 'Draft', variant: 'neutral' },
-  sent: { label: 'Sent', variant: 'info' },
-  signed: { label: 'Signed', variant: 'primary' },
-  active: { label: 'Active', variant: 'paid' },
-  onboarding: { label: 'Onboarding', variant: 'info' },
-  paused: { label: 'Paused', variant: 'due' },
-  completed: { label: 'Completed', variant: 'neutral' },
-  archived: { label: 'Archived', variant: 'neutral' },
+const STATUS_VARIANTS: Record<string, BadgeVariant> = {
+  paid: 'paid',
+  active: 'paid',
+  approved: 'paid',
+  applied: 'paid',
+  recorded: 'paid',
+  connected: 'paid',
+  converted: 'paid',
+  accepted: 'primary',
+  signed: 'primary',
+  in_progress: 'primary',
+  sent: 'info',
+  viewed: 'info',
+  onboarding: 'info',
+  issued: 'info',
+  submitted: 'info',
+  queued: 'info',
+  under_review: 'info',
+  due: 'due',
+  paused: 'due',
+  pending: 'due',
+  pending_approval: 'due',
+  partially_paid: 'due',
+  on_hold: 'due',
+  changes_requested: 'due',
+  overdue: 'overdue',
+  rejected: 'overdue',
+  blocked: 'overdue',
+  at_risk: 'overdue',
+  failed: 'overdue',
+  error: 'overdue',
 };
 
-export function statusLabel(status: StatusKey): string {
-  return STATUS[status].label;
+const STATUS_LABELS: Record<string, string> = {
+  accepted: 'Signed',
+  partially_paid: 'Part paid',
+  pending_approval: 'Awaiting approval',
+  todo: 'To do',
+};
+
+export function statusLabel(status: string): string {
+  return STATUS_LABELS[status] ?? humanize(status);
 }
 
-export function StatusBadge({ status, className }: { status: StatusKey; className?: string }) {
-  const { label, variant } = STATUS[status];
+export function StatusBadge({ status, className }: { status: string; className?: string }) {
   return (
-    <Badge variant={variant} className={className}>
+    <Badge variant={STATUS_VARIANTS[status] ?? 'neutral'} className={className}>
       <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
-      {label}
+      {statusLabel(status)}
     </Badge>
-  );
-}
-
-/** Marks numbers that are examples, not the user's real data. */
-export function SampleDataTag({ className }: { className?: string }) {
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-dashed border-border-strong bg-surface px-2.5 py-0.5 text-xs font-semibold text-text-muted',
-        className,
-      )}
-    >
-      <Icon name="info" className="h-3.5 w-3.5" />
-      Sample data
-    </span>
   );
 }
 
@@ -478,14 +477,14 @@ export function Modal({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-overlay p-4 sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-overlay/80 p-4 backdrop-blur-sm sm:items-center"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-surface shadow-e3">
+      <div className="card-3d scroll-area max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/70 bg-surface shadow-e3">
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
-          <h2 className="text-lg font-semibold text-text">{title}</h2>
+          <h2 className="font-display text-lg font-semibold text-text">{title}</h2>
           <button
             type="button"
             onClick={onClose}

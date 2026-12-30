@@ -1,6 +1,14 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { api, isSessionInvalidError, setCsrfToken } from '@/lib/api';
 import type { MeResponse } from '@/lib/types';
 
@@ -46,6 +54,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const handle = setTimeout(() => {
+      if (window.location.pathname === '/c' || window.location.pathname.startsWith('/c/')) {
+        setLoading(false);
+        return;
+      }
       void refresh();
     }, 0);
     return () => clearTimeout(handle);
@@ -77,7 +89,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       refresh,
       switchOrganization,
       signOut,
-      can: (permission: string) => Boolean(me?.permissions.includes(permission) || me?.platformPermissions.includes(permission)),
+      can: (permission: string) =>
+        Boolean(
+          me?.permissions.includes(permission) || me?.platformPermissions.includes(permission),
+        ),
       isPlatformAdmin: Boolean(me?.isPlatformAdmin),
       platformPermissions: me?.platformPermissions ?? [],
     }),

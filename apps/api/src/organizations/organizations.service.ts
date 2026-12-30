@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { withPlatformAccess, withTenant, type DatabaseClient, STARTING_PLAN_BY_WORKSPACE_TYPE } from '@scaleon/database';
-import { ORGANIZATION_ROLE_TEMPLATES, expandRoleTemplate } from '@scaleon/permissions';
-import { AppError, ConflictError, NotFoundError, ValidationError } from '@scaleon/shared';
+import { withPlatformAccess, withTenant, type DatabaseClient, STARTING_PLAN_BY_WORKSPACE_TYPE } from '@scaleos/database';
+import { ORGANIZATION_ROLE_TEMPLATES, expandRoleTemplate } from '@scaleos/permissions';
+import { AppError, ConflictError, NotFoundError, ValidationError } from '@scaleos/shared';
 import { AuditService } from '../audit/audit.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { resolvePasswordPolicy, type PasswordPolicy } from '../auth/password-policy';

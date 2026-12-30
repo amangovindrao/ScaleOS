@@ -15,9 +15,21 @@ const REDACT_PATHS = [
   'secret',
   'apiKey',
   'credentials',
+  'headers["x-csrf-token"]',
+  'headers["x-client-link"]',
+  'req.headers["x-csrf-token"]',
+  'req.headers["x-client-link"]',
+  'csrfToken',
+  'otp',
+  'email',
+  'phone',
+  '*.password',
+  '*.token',
+  '*.secret',
+  '*.email',
 ];
 
-export function createLogger(level: string, name = 'scaleon-api'): AppLogger {
+export function createLogger(level: string, name = 'scaleos-api'): AppLogger {
   return pino({
     name,
     level,

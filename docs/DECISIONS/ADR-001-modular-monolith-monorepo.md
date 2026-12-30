@@ -5,7 +5,7 @@
 
 ## Context
 
-ScaleOn OS is a multi-tenant agency SaaS with 38 modules and a voice-first AI layer. The team is small, the domain is broad, and the product must be simple to build, test and deploy while staying modular enough to split services later. Requirements: strong tenant isolation, background jobs, AI orchestration, free-first open-source stack.
+ScaleOs is a multi-tenant agency SaaS with 38 modules and a voice-first AI layer. The team is small, the domain is broad, and the product must be simple to build, test and deploy while staying modular enough to split services later. Requirements: strong tenant isolation, background jobs, AI orchestration, free-first open-source stack.
 
 ## Options
 

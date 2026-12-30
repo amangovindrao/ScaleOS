@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { withPlatformAccess } from '@scaleon/database';
+import { withPlatformAccess } from '@scaleos/database';
 import {
   TEST_PASSWORD,
   bootTestApp,
@@ -88,7 +88,7 @@ suite('Session security', () => {
         .post('/api/v1/auth/login')
         .send({ email: ws.email, password: TEST_PASSWORD });
       const cookie = setCookieHeader(response).find((value) =>
-        value.startsWith('scaleon_session='),
+        value.startsWith('scaleos_session='),
       );
       expect(cookie).toBeDefined();
       expect(cookie).toMatch(/HttpOnly/i);
@@ -104,7 +104,7 @@ suite('Session security', () => {
           .post('/api/v1/auth/login')
           .send({ email: ws.email, password: TEST_PASSWORD });
         const cookie = setCookieHeader(response).find((value) =>
-          value.startsWith('__Host-scaleon_session='),
+          value.startsWith('__Host-scaleos_session='),
         );
         expect(cookie).toBeDefined();
         expect(cookie).toMatch(/;\s*Secure/i);
@@ -189,7 +189,7 @@ suite('Session security', () => {
       for (let attempt = 0; attempt < 12; attempt += 1) {
         const response = await request(server)
           .post('/api/v1/auth/login')
-          .send({ email: `nobody-${attempt}@scaleon.test`, password: 'Wrong-Passw0rd' });
+          .send({ email: `nobody-${attempt}@scaleos.test`, password: 'Wrong-Passw0rd' });
         statuses.push(response.status);
       }
       expect(statuses).toContain(429);

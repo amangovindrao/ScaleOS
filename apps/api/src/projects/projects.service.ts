@@ -7,8 +7,8 @@ import type {
   Prisma,
   ProjectPriority,
   ProjectStatus,
-} from '@scaleon/database';
-import { ConflictError, ForbiddenError, NotFoundError } from '@scaleon/shared';
+} from '@scaleos/database';
+import { ConflictError, ForbiddenError, NotFoundError } from '@scaleos/shared';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { DB_CLIENT } from '../database/database.service';
 import {
@@ -33,7 +33,7 @@ import {
   withDeliveryTenant,
 } from './projects-shared';
 import { FeatureService } from '../features/feature.service';
-import { LIMITS } from '@scaleon/types';
+import { LIMITS } from '@scaleos/types';
 
 export interface ProjectListQuery {
   status?: ProjectStatus;
@@ -190,6 +190,9 @@ export class ProjectsService {
       await this.features.assertWithinLimit(organizationId, LIMITS.activeProjects, activeProjects);
       await ensureProjectStatuses(tx, organizationId);
       const code = await nextProjectCode(tx, organizationId, input.name);
+      const workspace = input.budgetCurrency
+        ? null
+        : await tx.organizationSetting.findUnique({ where: { id: organizationId }, select: { currency: true } });
       const created = await tx.project.create({
         data: {
           organizationId,
@@ -206,7 +209,7 @@ export class ProjectsService {
           startDate: input.startDate ? parseDateOnly(input.startDate) : null,
           targetEndDate: input.targetEndDate ? parseDateOnly(input.targetEndDate) : null,
           budgetAmount: input.budgetAmount ?? null,
-          budgetCurrency: (input.budgetCurrency ?? 'USD').toUpperCase().slice(0, 3),
+          budgetCurrency: (input.budgetCurrency ?? workspace?.currency ?? 'INR').toUpperCase().slice(0, 3),
           estimatedHours: input.estimatedHours ?? null,
           scope: input.scope ?? null,
           deliverablesSummary: input.deliverablesSummary ?? null,
@@ -603,7 +606,7 @@ export class ProjectsService {
       return tx.milestone.findMany({
         where: { organizationId, projectId },
         orderBy: [{ sortOrder: 'asc' }, { dueDate: 'asc' }],
-        include: { deliverables: true },
+        include: { deliverables: auth.memberType === 'client' ? { where: { isClientVisible: true } } : true },
       });
     });
   }

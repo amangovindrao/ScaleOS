@@ -1,7 +1,7 @@
 import type { ReactNode, SVGProps } from 'react';
 
 /*
- * Simple 24px stroke icons drawn for ScaleOn OS (no third-party icon set).
+ * Simple 24px stroke icons drawn for ScaleOs (no third-party icon set).
  * Icons are decorative by default; give the surrounding control a text label.
  */
 const ICONS = {
@@ -127,6 +127,16 @@ const ICONS = {
   ),
   note: <path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4" />,
   send: <path d="M4 12 20 4l-6 16-2.5-6.5L4 12Z" />,
+  leads: <path d="M4 5h16l-6 7.5V19l-4-2v-4.5L4 5Z" />,
+  services: (
+    <path d="m12 4 8.5 4.5L12 13 3.5 8.5 12 4ZM3.5 12.5 12 17l8.5-4.5M3.5 16.5 12 21l8.5-4.5" />
+  ),
+  contracts: <path d="M6 3.5h9l4 4v13H6v-17ZM14.5 3.5V8H19M9 16c1.5-3 2.5-3 3-1s1.5 1.5 3.5 0" />,
+  copy: <path d="M9 9h11v11H9V9ZM15 9V4H4v11h5" />,
+  download: <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />,
+  trash: <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13" />,
+  play: <path d="M7 4.5v15L19 12 7 4.5Z" />,
+  stop: <path d="M6 6h12v12H6V6Z" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

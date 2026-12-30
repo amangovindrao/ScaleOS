@@ -1,6 +1,6 @@
 import type { PipeTransform } from '@nestjs/common';
-import { ValidationError } from '@scaleon/shared';
-import { toValidationDetails } from '@scaleon/validation';
+import { ValidationError } from '@scaleos/shared';
+import { toValidationDetails } from '@scaleos/validation';
 import type { ZodType } from 'zod';
 
 export class ZodValidationPipe<T> implements PipeTransform<unknown, T> {

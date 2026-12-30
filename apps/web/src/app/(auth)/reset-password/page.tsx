@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useMemo, useState, type FormEvent } from 'react';
-import { Alert, Button, Input } from '@scaleon/ui';
+import { Alert, Button, Input } from '@scaleos/ui';
 import { api, describeError } from '@/lib/api';
 
 function ResetForm() {
@@ -51,9 +51,14 @@ function ResetForm() {
       <>
         <h1 className="text-2xl font-semibold tracking-tight">Reset link missing</h1>
         <div className="mt-4">
-          <Alert variant="warning">This page needs a valid reset token. Request a new link to continue.</Alert>
+          <Alert variant="warning">
+            This page needs a valid reset token. Request a new link to continue.
+          </Alert>
         </div>
-        <Link href="/forgot-password" className="mt-6 inline-block text-sm font-medium text-primary underline-offset-2 hover:underline">
+        <Link
+          href="/forgot-password"
+          className="mt-6 inline-block text-sm font-medium text-primary underline-offset-2 hover:underline"
+        >
           Request a reset link
         </Link>
       </>
@@ -65,9 +70,15 @@ function ResetForm() {
       <>
         <h1 className="text-2xl font-semibold tracking-tight">Password updated</h1>
         <div className="mt-4">
-          <Alert variant="success">Your password has been reset and existing sessions were revoked. Sign in with the new password.</Alert>
+          <Alert variant="success">
+            Your password has been reset and existing sessions were revoked. Sign in with the new
+            password.
+          </Alert>
         </div>
-        <Link href="/login" className="mt-6 inline-block text-sm font-medium text-primary underline-offset-2 hover:underline">
+        <Link
+          href="/login"
+          className="mt-6 inline-block text-sm font-medium text-primary underline-offset-2 hover:underline"
+        >
           Go to sign in
         </Link>
       </>
@@ -77,13 +88,21 @@ function ResetForm() {
   return (
     <>
       <h1 className="text-2xl font-semibold tracking-tight">Choose a new password</h1>
-      <p className="mt-1 text-sm text-text-muted">Reset links work once and expire automatically.</p>
+      <p className="mt-1 text-sm text-text-muted">
+        Reset links work once and expire automatically.
+      </p>
       {error ? (
         <div className="mt-4">
           <Alert variant="danger">{error}</Alert>
         </div>
       ) : null}
-      <form onSubmit={(event) => { void onSubmit(event); }} className="mt-6 space-y-4" noValidate>
+      <form
+        onSubmit={(event) => {
+          void onSubmit(event);
+        }}
+        className="mt-6 space-y-4"
+        noValidate
+      >
         <Input
           label="New password"
           type="password"
@@ -93,7 +112,14 @@ function ResetForm() {
           onChange={(event) => setPassword(event.target.value)}
           hint="At least 10 characters with upper and lower case letters and a number."
         />
-        <Input label="Confirm new password" type="password" autoComplete="new-password" required value={confirm} onChange={(event) => setConfirm(event.target.value)} />
+        <Input
+          label="Confirm new password"
+          type="password"
+          autoComplete="new-password"
+          required
+          value={confirm}
+          onChange={(event) => setConfirm(event.target.value)}
+        />
         <Button type="submit" loading={busy} className="w-full">
           Update password
         </Button>

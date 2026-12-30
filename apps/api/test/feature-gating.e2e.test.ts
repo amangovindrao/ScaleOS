@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { withPlatformAccess } from '@scaleon/database';
-import { FEATURES, LIMITS } from '@scaleon/types';
+import { withPlatformAccess } from '@scaleos/database';
+import { FEATURES, LIMITS } from '@scaleos/types';
 import {
   bootTestApp,
   createWorkspace,
@@ -182,7 +182,7 @@ suite('Feature gating', () => {
     const roleId = roles.body.items.find((role: { key: string }) => role.key === 'employee').id;
     const invite = await solo.agent
       .post('/api/v1/organizations/current/invitations')
-      .send({ email: `second-${Date.now()}@scaleon.test`, roleId });
+      .send({ email: `second-${Date.now()}@scaleos.test`, roleId });
     expect(invite.status).toBe(403);
     expect(invite.body.error.code).toBe('LIMIT_REACHED');
     expect(invite.body.error.message).toMatch(/1 team members/);
@@ -222,7 +222,7 @@ suite('Feature gating', () => {
 
     await owner(async (tx) => {
       const helper = await tx.user.create({
-        data: { email: `helper-${Date.now()}@scaleon.test`, passwordHash: 'x', status: 'active' },
+        data: { email: `helper-${Date.now()}@scaleos.test`, passwordHash: 'x', status: 'active' },
       });
       await tx.organizationMembership.create({
         data: {

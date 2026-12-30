@@ -7,7 +7,7 @@ import {
   createPrismaClient,
   type DatabaseClient,
   type PlatformClient,
-} from '@scaleon/database';
+} from '@scaleos/database';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { APP_LOGGER, type AppLogger } from '../src/common/logger';
@@ -15,7 +15,7 @@ import { APP_CONFIG, type AppConfig } from '../src/config/app-config';
 
 /**
  * Security suites need the separate logins from scripts/test-db.mjs. Run them with:
- *   node scripts/test-db.mjs run -- pnpm --filter @scaleon/api test
+ *   node scripts/test-db.mjs run -- pnpm --filter @scaleos/api test
  */
 export const securityDbReady = Boolean(
   process.env.TEST_DATABASE_URL &&
@@ -109,7 +109,7 @@ export async function createWorkspace(
   workspaceType?: 'freelancer' | 'agency',
 ): Promise<Workspace> {
   const agent = t.agent();
-  const email = `${label}-${uniqueSuffix()}@scaleon.test`;
+  const email = `${label}-${uniqueSuffix()}@scaleos.test`;
   const registered = await agent
     .post('/api/v1/auth/register')
     .send({ firstName: label, lastName: 'Tester', email, password: TEST_PASSWORD });

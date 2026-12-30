@@ -4,7 +4,7 @@ import {
   createPrismaClient,
   type DatabaseClient,
   type PlatformClient,
-} from '@scaleon/database';
+} from '@scaleos/database';
 import { APP_CONFIG, type AppConfig } from '../config/app-config';
 
 /** Request client: the app login. Row-level security applies and cannot be bypassed. */

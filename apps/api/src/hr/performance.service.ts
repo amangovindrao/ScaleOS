@@ -7,8 +7,8 @@ import type {
   Prisma,
   ReviewType,
   TenantTransaction,
-} from '@scaleon/database';
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@scaleon/shared';
+} from '@scaleos/database';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@scaleos/shared';
 import { AuditService } from '../audit/audit.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { DB_CLIENT } from '../database/database.service';

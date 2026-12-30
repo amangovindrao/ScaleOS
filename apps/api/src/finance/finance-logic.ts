@@ -38,7 +38,8 @@ function roundDiv(numerator: bigint, denominator: bigint): bigint {
 }
 
 export function toCents(value: DecimalInput): bigint {
-  return roundDiv(parseScaled(value, MONEY_SCALE) * 10_000n, 10_000n);
+  // Parse at 4 decimals first so the third decimal rounds half-up instead of being dropped.
+  return roundDiv(parseScaled(value, 10_000n), 10_000n / MONEY_SCALE);
 }
 
 export function formatCents(cents: bigint): string {

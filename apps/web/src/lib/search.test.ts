@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { scoreItem, searchItems, type SearchItem } from './search';
+import type { Client, InvoiceRow } from './flow-types';
+import { recordSearchItems, scoreItem, searchItems, type SearchItem } from './search';
 
 const items: SearchItem[] = [
   { id: 'today', label: 'Today', group: 'Pages', href: '/today', keywords: ['home'] },
@@ -10,7 +11,6 @@ const items: SearchItem[] = [
     group: 'Pages',
     href: '/money',
     keywords: ['invoices'],
-    disabled: true,
   },
   { id: 'new-client', label: 'Client', group: 'Create', href: '/clients/new' },
   {
@@ -50,11 +50,34 @@ describe('searchItems', () => {
     expect(searchItems(items, 'lumen').map((item) => item.id)).toEqual(['c2']);
   });
 
-  it('finds pages by keyword and ranks unbuilt pages lower', () => {
+  it('finds pages by keyword', () => {
     expect(searchItems(items, 'invoices').map((item) => item.id)).toEqual(['money']);
   });
 
   it('respects the limit', () => {
     expect(searchItems(items, 'o', 2)).toHaveLength(2);
+  });
+});
+
+describe('recordSearchItems', () => {
+  it('links API records to their pages and skips missing fields', () => {
+    const found = recordSearchItems({
+      clients: [
+        {
+          id: 'c9',
+          name: 'Acme',
+          contactName: null,
+          email: 'a@acme.test',
+          industry: null,
+        } as Client,
+      ],
+      invoices: [{ id: 'i9', invoiceNumber: 'INV-0042' } as InvoiceRow],
+    });
+    expect(found[0]).toMatchObject({
+      href: '/clients/c9',
+      hint: 'a@acme.test',
+      keywords: ['a@acme.test'],
+    });
+    expect(searchItems(found, '0042')[0]?.href).toBe('/money/i9');
   });
 });

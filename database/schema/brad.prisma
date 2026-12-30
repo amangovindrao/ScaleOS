@@ -1,0 +1,72 @@
+// Brad, the in-app assistant. Every row belongs to one user inside one workspace.
+// Foreign keys are tenant-scoped composite keys declared in SQL (migration 20261230000100_brad).
+
+model BradKey {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  keyEncrypted   String   @map("key_encrypted")
+  keyHint        String   @map("key_hint") @db.VarChar(8)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, userId])
+  @@map("brad_keys")
+}
+
+model BradMemory {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  content        String   @db.VarChar(500)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([organizationId, userId, createdAt])
+  @@map("brad_memories")
+}
+
+model BradMessage {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  role           String   @db.VarChar(10)
+  content        String   @db.VarChar(4000)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([organizationId, userId, createdAt])
+  @@map("brad_messages")
+}
+
+model BradAction {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  tool           String    @db.VarChar(40)
+  args           Json
+  summary        String    @db.VarChar(500)
+  status         String    @default("pending") @db.VarChar(12)
+  result         String?   @db.VarChar(1000)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  decidedAt      DateTime? @map("decided_at") @db.Timestamptz(6)
+
+  @@index([organizationId, userId, status])
+  @@map("brad_actions")
+}
+
+model BradShare {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  fromUserId     String    @map("from_user_id") @db.Uuid
+  toUserId       String    @map("to_user_id") @db.Uuid
+  kind           String    @db.VarChar(20)
+  title          String    @db.VarChar(200)
+  body           String    @db.VarChar(4000)
+  urgent         Boolean   @default(false)
+  status         String    @default("pending") @db.VarChar(12)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  spokenAt       DateTime? @map("spoken_at") @db.Timestamptz(6)
+  shownAt        DateTime? @map("shown_at") @db.Timestamptz(6)
+
+  @@index([organizationId, toUserId, status, createdAt])
+  @@map("brad_shares")
+}

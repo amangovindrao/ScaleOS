@@ -1,11 +1,20 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Alert, Badge, Button, Card } from '@scaleon/ui';
+import { Alert, Badge, Button, Card } from '@scaleos/ui';
 import { api, describeError } from '@/lib/api';
 import type { PermissionView, RoleView } from '@/lib/types';
 import { useSession } from '@/components/SessionProvider';
-import { ConfirmDialog, EmptyState, ErrorBanner, Field, Modal, PageHeader, TableSkeleton, textareaClass } from '@/components/ui';
+import {
+  ConfirmDialog,
+  EmptyState,
+  ErrorBanner,
+  Field,
+  Modal,
+  PageHeader,
+  TableSkeleton,
+  textareaClass,
+} from '@/components/ui';
 
 export default function RolesPage() {
   const { can } = useSession();
@@ -55,7 +64,13 @@ export default function RolesPage() {
     const term = search.trim().toLowerCase();
     const groups = new Map<string, PermissionView[]>();
     for (const permission of permissions) {
-      if (term && !`${permission.key} ${permission.resource} ${permission.action}`.toLowerCase().includes(term)) continue;
+      if (
+        term &&
+        !`${permission.key} ${permission.resource} ${permission.action}`
+          .toLowerCase()
+          .includes(term)
+      )
+        continue;
       const list = groups.get(permission.resource) ?? [];
       list.push(permission);
       groups.set(permission.resource, list);
@@ -97,7 +112,11 @@ export default function RolesPage() {
     setSaveError(null);
     setSaveBusy(true);
     try {
-      const body = { name: name.trim(), description: description.trim() || null, permissionKeys: [...selected] };
+      const body = {
+        name: name.trim(),
+        description: description.trim() || null,
+        permissionKeys: [...selected],
+      };
       if (editingRole) {
         await api(`/roles/${editingRole.id}`, { method: 'PATCH', body });
         setNotice(`Updated ${body.name}.`);
@@ -142,7 +161,10 @@ export default function RolesPage() {
       {loading && !roles ? (
         <TableSkeleton rows={6} />
       ) : !roles || roles.length === 0 ? (
-        <EmptyState title="No roles found" description="Roles are created with the organization. Reload or contact an organization owner." />
+        <EmptyState
+          title="No roles found"
+          description="Roles are created with the organization. Reload or contact an organization owner."
+        />
       ) : (
         <Card>
           <div className="overflow-x-auto">
@@ -164,22 +186,40 @@ export default function RolesPage() {
                     <tr key={role.id}>
                       <td className="py-3 pr-4">
                         <p className="font-medium text-text">{role.name}</p>
-                        {role.description ? <p className="text-xs text-text-muted">{role.description}</p> : null}
+                        {role.description ? (
+                          <p className="text-xs text-text-muted">{role.description}</p>
+                        ) : null}
                       </td>
                       <td className="py-3 pr-4 font-mono text-xs text-text-muted">{role.key}</td>
-                      <td className="py-3 pr-4 tabular-nums">{role.permissionKeys.includes('*') ? 'All' : role.permissionKeys.length}</td>
+                      <td className="py-3 pr-4 tabular-nums">
+                        {role.permissionKeys.includes('*') ? 'All' : role.permissionKeys.length}
+                      </td>
                       <td className="py-3 pr-4 tabular-nums">{role.memberCount}</td>
-                      <td className="py-3 pr-4">{role.isSystem ? <Badge variant="info">System</Badge> : <Badge>Custom</Badge>}</td>
+                      <td className="py-3 pr-4">
+                        {role.isSystem ? (
+                          <Badge variant="info">System</Badge>
+                        ) : (
+                          <Badge>Custom</Badge>
+                        )}
+                      </td>
                       <td className="py-3 text-right">
                         {canManage && !protectedRole ? (
                           <div className="inline-flex gap-2">
-                            <button type="button" onClick={() => openEdit(role)} className="h-9 rounded-md border border-border-strong px-3 text-sm hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-focus-ring">
+                            <button
+                              type="button"
+                              onClick={() => openEdit(role)}
+                              className="h-9 rounded-md border border-border-strong px-3 text-sm hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-focus-ring"
+                            >
                               Edit
                             </button>
                             <button
                               type="button"
                               disabled={role.memberCount > 0}
-                              title={role.memberCount > 0 ? 'Remove this role from members before deleting it' : undefined}
+                              title={
+                                role.memberCount > 0
+                                  ? 'Remove this role from members before deleting it'
+                                  : undefined
+                              }
                               onClick={() => setDeleting(role)}
                               className="h-9 rounded-md px-3 text-sm text-danger hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-focus-ring"
                             >
@@ -187,7 +227,9 @@ export default function RolesPage() {
                             </button>
                           </div>
                         ) : (
-                          <span className="text-xs text-text-subtle">{protectedRole ? 'Protected' : '—'}</span>
+                          <span className="text-xs text-text-subtle">
+                            {protectedRole ? 'Protected' : '—'}
+                          </span>
                         )}
                       </td>
                     </tr>
@@ -214,7 +256,13 @@ export default function RolesPage() {
           </>
         }
       >
-        <form id="role-form" onSubmit={(event) => { void save(event); }} className="space-y-4">
+        <form
+          id="role-form"
+          onSubmit={(event) => {
+            void save(event);
+          }}
+          className="space-y-4"
+        >
           {saveError ? <Alert variant="danger">{saveError}</Alert> : null}
           <Field label="Role name">
             <input
@@ -227,9 +275,17 @@ export default function RolesPage() {
             />
           </Field>
           <Field label="Description">
-            <textarea className={textareaClass} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} />
+            <textarea
+              className={textareaClass}
+              maxLength={500}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+            />
           </Field>
-          <Field label="Permissions" hint={`${selected.size} selected. You can only grant permissions you already hold.`}>
+          <Field
+            label="Permissions"
+            hint={`${selected.size} selected. You can only grant permissions you already hold.`}
+          >
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -238,17 +294,33 @@ export default function RolesPage() {
             />
           </Field>
           <div className="max-h-72 space-y-4 overflow-y-auto rounded-md border border-border p-3">
-            {grouped.length === 0 ? <p className="text-sm text-text-muted">No permissions match this filter.</p> : null}
+            {grouped.length === 0 ? (
+              <p className="text-sm text-text-muted">No permissions match this filter.</p>
+            ) : null}
             {grouped.map(([resource, list]) => (
               <fieldset key={resource}>
-                <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-text-subtle">{resource}</legend>
+                <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-text-subtle">
+                  {resource}
+                </legend>
                 <div className="grid gap-1 sm:grid-cols-2">
                   {list.map((permission) => (
-                    <label key={permission.key} className="flex min-h-9 cursor-pointer items-start gap-2 rounded px-2 py-1 text-sm hover:bg-surface-subtle">
-                      <input type="checkbox" className="mt-1 h-4 w-4" checked={selected.has(permission.key)} onChange={() => toggle(permission.key)} />
+                    <label
+                      key={permission.key}
+                      className="flex min-h-9 cursor-pointer items-start gap-2 rounded px-2 py-1 text-sm hover:bg-surface-subtle"
+                    >
+                      <input
+                        type="checkbox"
+                        className="mt-1 h-4 w-4"
+                        checked={selected.has(permission.key)}
+                        onChange={() => toggle(permission.key)}
+                      />
                       <span>
-                        <span className="block text-text">{permission.action.replace(/_/g, ' ')}</span>
-                        <span className="block font-mono text-[11px] text-text-subtle">{permission.key}</span>
+                        <span className="block text-text">
+                          {permission.action.replace(/_/g, ' ')}
+                        </span>
+                        <span className="block font-mono text-[11px] text-text-subtle">
+                          {permission.key}
+                        </span>
                       </span>
                     </label>
                   ))}

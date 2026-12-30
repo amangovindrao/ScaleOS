@@ -2,50 +2,62 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo } from 'react';
-import { cn } from '@scaleon/ui';
+import { useEffect, useMemo, useState } from 'react';
+import { cn } from '@scaleos/ui';
+import { useAccess } from '@/components/flow/access';
 import { Icon } from '@/components/icons';
 import { MoneyPath } from '@/components/MoneyPath';
 import { useSession } from '@/components/SessionProvider';
 import { useWorkspace } from '@/components/WorkspaceProvider';
+import { EmptyState, ErrorState, LinkButton, Money, PageHeader, Skeleton } from '@/components/ui';
+import { api, buildQuery } from '@/lib/api';
+import { fetchAll, optional } from '@/lib/flow';
+import type { Client, InvoiceRow, ProposalRow, TimeSummary } from '@/lib/flow-types';
+import { formatMinutes, greeting, localDayKey, plural } from '@/lib/format';
 import {
-  EmptyState,
-  ErrorState,
-  LinkButton,
-  Money,
-  PageHeader,
-  SampleDataTag,
-  Skeleton,
-} from '@/components/ui';
-import { SampleLoadError, useDemoState } from '@/lib/demo-state';
-import { daysFrom, greeting, plural } from '@/lib/format';
-import { moneyPathStages, needsAttention } from '@/lib/money-path';
-import { emptyWorld } from '@/lib/sample-data';
-import { sampleNow, useSampleWorld } from '@/lib/sample-store';
+  moneyPathStages,
+  needsAttention,
+  otherCurrencyCount,
+  paidInLastWeek,
+} from '@/lib/money-path';
+import { useResource } from '@/lib/use-resource';
 
 export default function TodayPage() {
   const router = useRouter();
-  const { me, can } = useSession();
+  const { me } = useSession();
   const { mode, currency, locale } = useWorkspace();
-  const demo = useDemoState();
-  const sample = useSampleWorld();
-  const now = sampleNow();
-  const world = useMemo(() => (demo === 'empty' ? emptyWorld() : sample), [demo, sample]);
+  const { sees, may } = useAccess();
+  const [now] = useState(() => new Date());
 
-  const stages = useMemo(() => moneyPathStages(world, now), [world, now]);
-  const attention = useMemo(() => needsAttention(world, now), [world, now]);
-  const paidThisWeek = useMemo(
-    () =>
-      world.invoices
-        .filter(
-          (invoice) =>
-            invoice.status === 'paid' &&
-            invoice.paidOn &&
-            -daysFrom(new Date(invoice.paidOn), now) < 7,
-        )
-        .reduce((sum, invoice) => sum + invoice.amount, 0),
-    [world, now],
-  );
+  const resource = useResource(mode === 'freelancer' ? 'today' : null, async (signal) => {
+    const weekAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+    const [proposals, invoices, clients, time] = await Promise.all([
+      optional(sees('proposals'), () => fetchAll<ProposalRow>('/proposals', {}, { signal })),
+      optional(sees('invoices'), () =>
+        fetchAll<InvoiceRow>('/finance/invoices', {}, { signal, pageSize: 200 }),
+      ),
+      optional(sees('clients') && sees('invoices'), () =>
+        fetchAll<Client>('/clients', {}, { signal }),
+      ),
+      optional(sees('time'), () =>
+        api<TimeSummary>(
+          `/time-entries/summary${buildQuery({ from: localDayKey(weekAgo), to: localDayKey(now) })}`,
+          { signal },
+        ),
+      ),
+    ]);
+    const input = {
+      currency,
+      proposals,
+      invoices,
+      clientNames: new Map((clients ?? []).map((client) => [client.id, client.name])),
+    };
+    return { input, time };
+  });
+
+  const input = resource.data?.input;
+  const stages = useMemo(() => (input ? moneyPathStages(input, now) : []), [input, now]);
+  const attention = useMemo(() => needsAttention(stages), [stages]);
 
   useEffect(() => {
     if (mode === 'agency') router.replace('/dashboard');
@@ -59,7 +71,7 @@ export default function TodayPage() {
     day: 'numeric',
     month: 'long',
   }).format(now);
-  const addClient = can('crm.companies.create') ? (
+  const addClient = may('clients', 'crm.companies.create') ? (
     <LinkButton href="/clients/new" icon="plus">
       Add a client
     </LinkButton>
@@ -71,7 +83,7 @@ export default function TodayPage() {
       description={
         <>
           {dateLine}
-          {demo === null ? (
+          {input ? (
             <>
               {' · '}
               <span className="font-semibold text-text">
@@ -87,10 +99,23 @@ export default function TodayPage() {
     />
   );
 
-  if (demo === 'loading') {
+  if (resource.error) {
+    return (
+      <div className="space-y-8">
+        {header}
+        <ErrorState
+          title="We couldn’t load your money path"
+          error={resource.error}
+          onRetry={resource.reload}
+        />
+      </div>
+    );
+  }
+
+  if (!input) {
     return (
       <div className="space-y-8" role="status" aria-label="Loading today">
-        <Skeleton className="h-10 w-72" />
+        <Skeleton className="h-10 w-72 max-w-full" />
         <Skeleton className="h-80 w-full" />
         <div className="grid gap-6 lg:grid-cols-2">
           <Skeleton className="h-48" />
@@ -100,24 +125,29 @@ export default function TodayPage() {
     );
   }
 
-  if (demo === 'error') {
-    return (
-      <div className="space-y-8">
-        {header}
-        <ErrorState
-          title="We couldn’t load your money path"
-          error={new SampleLoadError()}
-          onRetry={() => router.replace('/today')}
-        />
-      </div>
-    );
-  }
-
-  const isEmpty = stages.every((stage) => stage.amount === 0);
+  const time = resource.data?.time ?? null;
+  const noAccess = !input.proposals && !input.invoices;
+  const isEmpty = stages.every((stage) => stage.items.length === 0);
+  const elsewhere = otherCurrencyCount(input);
 
   return (
     <div className="space-y-8">
       {header}
+
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {(
+          [
+            ['Leads', '/leads'],
+            ['Clients', '/clients'],
+            ['Proposals', '/proposals'],
+            ['Interns', '/interns'],
+          ] as const
+        ).map(([label, href]) => (
+          <Link key={href} href={href} className="glass-panel rounded-2xl px-4 py-4 font-semibold hover:bg-primary-soft">
+            {label}
+          </Link>
+        ))}
+      </section>
 
       <section
         aria-labelledby="money-path-title"
@@ -132,10 +162,25 @@ export default function TodayPage() {
               From first offer to paid. Taller blocks hold more money.
             </p>
           </div>
-          <SampleDataTag />
         </div>
-        <MoneyPath stages={stages} currency={currency} locale={locale} />
-        {isEmpty ? (
+        {noAccess ? (
+          <div className="mt-4">
+            <EmptyState
+              icon="money"
+              title="The money path isn’t available to you"
+              description="It needs access to proposals or invoices. Ask your workspace owner if you should see them."
+            />
+          </div>
+        ) : (
+          <MoneyPath stages={stages} currency={currency} locale={locale} />
+        )}
+        {elsewhere > 0 ? (
+          <p className="mt-3 text-sm text-text-muted">
+            Showing {currency} only. {plural(elsewhere, 'record')} in other currencies{' '}
+            {elsewhere === 1 ? 'is' : 'are'} left out.
+          </p>
+        ) : null}
+        {isEmpty && !noAccess ? (
           <div className="mt-6">
             <EmptyState
               icon="money"
@@ -165,7 +210,7 @@ export default function TodayPage() {
               {attention.map((item) => (
                 <li key={item.id}>
                   <Link
-                    href={`/clients/${item.clientId}`}
+                    href={item.href}
                     className="flex items-start gap-3 rounded-lg border border-border px-3 py-3 transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-e2"
                   >
                     <span
@@ -193,31 +238,38 @@ export default function TodayPage() {
           )}
         </section>
 
-        <section
-          aria-labelledby="week-title"
-          className="rounded-xl border border-border bg-surface p-5 shadow-e1 lg:col-span-2"
-        >
-          <div className="flex items-start justify-between gap-2">
+        {time || input.invoices ? (
+          <section
+            aria-labelledby="week-title"
+            className="rounded-xl border border-border bg-surface p-5 shadow-e1 lg:col-span-2"
+          >
             <h2 id="week-title" className="text-lg font-semibold text-text">
-              This week
+              Last 7 days
             </h2>
-            <SampleDataTag />
-          </div>
-          <dl className="mt-4 grid grid-cols-2 gap-4">
-            <div className="rounded-lg bg-surface-subtle p-4">
-              <dt className="text-sm text-text-muted">Hours logged</dt>
-              <dd className="mt-1 font-display text-2xl font-bold tabular-nums text-text">
-                {world.hoursThisWeek}
-              </dd>
-            </div>
-            <div className="rounded-lg bg-surface-subtle p-4">
-              <dt className="text-sm text-text-muted">Paid to you</dt>
-              <dd className="mt-1 font-display text-2xl font-bold text-paid">
-                <Money amount={paidThisWeek} currency={currency} locale={locale} />
-              </dd>
-            </div>
-          </dl>
-        </section>
+            <dl className="mt-4 grid grid-cols-2 gap-4">
+              {time ? (
+                <div className="min-w-0 rounded-lg bg-surface-subtle p-4">
+                  <dt className="text-sm text-text-muted">Time logged</dt>
+                  <dd className="mt-1 font-display text-2xl font-bold tabular-nums text-text">
+                    {formatMinutes(time.totalMinutes)}
+                  </dd>
+                </div>
+              ) : null}
+              {input.invoices ? (
+                <div className="min-w-0 rounded-lg bg-surface-subtle p-4">
+                  <dt className="text-sm text-text-muted">Paid to you</dt>
+                  <dd className="mt-1 break-words font-display text-2xl font-bold text-paid">
+                    <Money
+                      amount={paidInLastWeek(input, now)}
+                      currency={currency}
+                      locale={locale}
+                    />
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          </section>
+        ) : null}
       </div>
     </div>
   );

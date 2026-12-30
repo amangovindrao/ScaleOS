@@ -6,12 +6,13 @@ import {
   withPlatformAccess,
   type DatabaseClient,
   type TenantTransaction,
-} from '@scaleon/database';
+} from '@scaleos/database';
 import {
   bootTestApp,
   createWorkspace,
   idOf,
   securityDbReady,
+  syncCsrf,
   type TestApp,
   type Workspace,
 } from './helpers';
@@ -239,6 +240,9 @@ suite('Tenant isolation', () => {
           (count) => ({ ok: true as const, count }),
           (error: unknown) => ({ ok: false as const, message: String(error) }),
         );
+        // Billing tables refuse every write from the app login by matching no rows.
+        const readOnly = ['organization_subscriptions', 'organization_feature_entitlements'];
+        if (outcome.ok && outcome.count === 0 && readOnly.includes(table.name)) continue;
         if (outcome.ok) moved.push(`${table.name}: ${outcome.count} rows moved`);
         else
           expect(outcome.message).toMatch(
@@ -289,7 +293,7 @@ suite('Tenant isolation', () => {
       const attempts: Array<[string, string]> = [
         ['disable RLS', 'ALTER TABLE departments DISABLE ROW LEVEL SECURITY'],
         ['drop a policy', 'DROP POLICY departments_tenant_isolation ON departments'],
-        ['become the owner', 'SET ROLE scaleon_owner'],
+        ['become the owner', 'SET ROLE scaleos_owner'],
         ['edit the audit log', 'UPDATE audit_events SET action = action'],
         ['delete the audit log', 'DELETE FROM audit_events'],
         ['truncate a table', 'TRUNCATE departments'],
@@ -448,5 +452,36 @@ suite('Tenant isolation', () => {
       }
       expect(accepted).toEqual([]);
     });
+  });
+
+  it('an outside collaborator sees only assigned projects and nothing workspace-wide', async () => {
+    const owner = (fn: (tx: TenantTransaction) => Promise<unknown>) => withPlatformAccess(t.owner, fn);
+    const mine = idOf((await a.agent.post('/api/v1/projects').send({ name: 'Shared project' })).body);
+    const other = idOf((await a.agent.post('/api/v1/projects').send({ name: 'Other client project' })).body);
+    const roles = await a.agent.get('/api/v1/roles');
+    const roleId = roles.body.items.find((r: { key: string }) => r.key === 'client_collaborator').id;
+    const invite = await a.agent
+      .post('/api/v1/organizations/current/invitations')
+      .send({ email: `collab-${randomUUID()}@scaleos.test`, roleId });
+    expect(invite.status, JSON.stringify(invite.body)).toBe(201);
+    const token = new URL(invite.body.devInvitationUrl).searchParams.get('token');
+    const collab = t.agent();
+    await collab
+      .post(`/api/v1/invitations/${token}/accept`)
+      .send({ firstName: 'Out', lastName: 'Side', password: 'Str0ng-Passw0rd!' });
+    await syncCsrf(collab);
+    const me = await collab.get('/api/v1/auth/me');
+    await owner((tx) =>
+      tx.projectMember.create({ data: { organizationId: a.organizationId, projectId: mine, userId: me.body.user.id } }),
+    );
+
+    expect((await collab.get(`/api/v1/projects/${mine}`)).status).toBe(200);
+    expect((await collab.get(`/api/v1/projects/${other}`)).status).toBe(404);
+    const list = await collab.get('/api/v1/projects');
+    expect(JSON.stringify(list.body)).not.toContain('Other client project');
+    for (const path of ['/finance/invoices', '/clients', '/proposals', '/billing/reminders', '/files', '/crm/leads']) {
+      expect((await collab.get(`/api/v1${path}`)).status, path).toBe(403);
+    }
+    expect(me.body.permissions).not.toContain('finance.invoices.read');
   });
 });

@@ -1,4 +1,4 @@
--- ScaleOn OS — Phase 4: HR, recruitment, employees, interns, attendance, leave,
+-- ScaleOs — Phase 4: HR, recruitment, employees, interns, attendance, leave,
 -- performance, training, certificates and announcements.
 -- DDL matches database/schema/hr.prisma; tenant hardening appended below.
 
@@ -754,7 +754,7 @@ ALTER TABLE "hr_checklist_items" ADD CONSTRAINT "hr_checklist_items_organization
 ALTER TABLE "hr_checklist_items" ADD CONSTRAINT "hr_checklist_items_checklist_id_fkey" FOREIGN KEY ("checklist_id") REFERENCES "hr_checklists"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- =============================================================================
--- ScaleOn OS Phase 4 tenant hardening
+-- ScaleOs Phase 4 tenant hardening
 -- =============================================================================
 DO $$
 DECLARE

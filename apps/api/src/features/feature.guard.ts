@@ -1,6 +1,6 @@
 import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { ForbiddenError } from '@scaleon/shared';
+import { ForbiddenError } from '@scaleos/shared';
 import { REQUIRED_FEATURES_KEY, type AuthenticatedRequest } from '../auth/auth.types';
 import { FeatureService } from './feature.service';
 

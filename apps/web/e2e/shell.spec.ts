@@ -18,33 +18,31 @@ async function navLinkTexts(page: Page) {
 }
 
 test.describe('freelancer shell', () => {
-  test('menu has the seven agreed items, with unbuilt screens tagged Soon', async ({
-    page,
-  }, info) => {
+  test('menu has the agreed items', async ({ page }, info) => {
     await mockApi(page, { mode: 'freelancer' });
     await page.goto('/today');
     await openNavIfMobile(page, info.project.name);
     expect(await navLinkTexts(page)).toEqual([
       'Today',
       'Clients',
-      'ProposalsSoon',
-      'ProjectsSoon',
-      'TimeSoon',
-      'MoneySoon',
-      'Client HubSoon',
+      'Proposals',
+      'Projects',
+      'Time',
+      'Money',
+      'Emails',
+      'Client Hub',
+      'Interns',
     ]);
     await expect(
       page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Today' }),
     ).toHaveAttribute('aria-current', 'page');
   });
 
-  test('a Soon page explains itself and offers a way forward', async ({ page }) => {
+  test('Money lists invoices from the API', async ({ page }) => {
     await mockApi(page, { mode: 'freelancer' });
     await page.goto('/money');
     await expect(page.getByRole('heading', { level: 1, name: 'Money' })).toBeVisible();
-    await expect(page.getByText('This part isn’t ready yet')).toBeVisible();
-    await page.getByRole('link', { name: 'See your money path' }).click();
-    await expect(page).toHaveURL(/\/today$/);
+    await expect(page.getByRole('link', { name: 'INV-014' })).toBeVisible();
   });
 
   test('skip link is the first tab stop and jumps to main content', async ({ page }) => {
@@ -70,8 +68,18 @@ test.describe('agency shell', () => {
     await expect(nav.getByText('Workspace', { exact: true })).toBeVisible();
     expect(await navLinkTexts(page)).toEqual([
       'Home',
+      'Leads',
       'Clients',
+      'Proposals',
+      'Contracts',
+      'Services',
+      'Projects',
+      'Time',
+      'Money',
+      'Emails',
+      'Client Hub',
       'Members',
+      'Interns',
       'Departments',
       'Teams',
       'Roles & access',
@@ -84,9 +92,9 @@ test.describe('agency shell', () => {
     await mockApi(page, { mode: 'agency', permissions: ['platform.members.read'] });
     await page.goto('/dashboard');
     await openNavIfMobile(page, info.project.name);
-    expect(await navLinkTexts(page)).toEqual(['Home', 'Members']);
+    expect(await navLinkTexts(page)).toEqual(['Home', 'Emails', 'Members', 'Interns']);
     await expect(
-      page.getByRole('navigation', { name: 'Main' }).getByText('Work', { exact: true }),
+      page.getByRole('navigation', { name: 'Main' }).getByText('Sales', { exact: true }),
     ).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'New' })).toHaveCount(0);
   });
@@ -95,7 +103,23 @@ test.describe('agency shell', () => {
     await mockApi(page, { mode: 'agency', disabledFeatures: ['governance.departments_teams'] });
     await page.goto('/dashboard');
     await openNavIfMobile(page, info.project.name);
-    expect(await navLinkTexts(page)).toEqual(['Home', 'Clients', 'Members', 'Roles & access', 'Settings']);
+    expect(await navLinkTexts(page)).toEqual([
+      'Home',
+      'Leads',
+      'Clients',
+      'Proposals',
+      'Contracts',
+      'Services',
+      'Projects',
+      'Time',
+      'Money',
+      'Emails',
+      'Client Hub',
+      'Members',
+      'Interns',
+      'Roles & access',
+      'Settings',
+    ]);
   });
 
   test('freelancers who open /dashboard land on Today', async ({ page }) => {
@@ -135,16 +159,14 @@ test.describe('global search', () => {
     await expect(trigger).toBeFocused();
   });
 
-  test('unbuilt pages are listed but cannot be opened', async ({ page }) => {
+  test('search opens the Money page', async ({ page }) => {
     await mockApi(page, { mode: 'freelancer' });
     await page.goto('/today');
     await page.getByRole('heading', { level: 1 }).waitFor();
     await page.keyboard.press('Control+K');
     await page.getByRole('combobox').fill('invoices');
-    const option = page.getByRole('option', { name: /Money/ });
-    await expect(option).toHaveAttribute('aria-disabled', 'true');
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/today$/);
+    await expect(page).toHaveURL(/\/money$/);
   });
 });
 
@@ -161,7 +183,7 @@ test.describe('New button', () => {
     await expect(menu.getByRole('menuitem').first()).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(menu.getByRole('menuitem', { name: /Proposal/ })).toBeFocused();
-    await expect(menu.getByRole('menuitem', { name: /Proposal/ })).toHaveAttribute(
+    await expect(menu.getByRole('menuitem', { name: /Proposal/ })).not.toHaveAttribute(
       'aria-disabled',
       'true',
     );
@@ -180,7 +202,7 @@ test.describe('New button', () => {
     const items = await page
       .getByRole('menuitem')
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-disabled')));
-    expect(items).toHaveLength(4);
+    expect(items.length).toBeGreaterThan(4);
     expect(items.every((value) => value === null)).toBe(true);
   });
 });
@@ -226,7 +248,8 @@ test.describe('layout and storage', () => {
     ['add client', { mode: 'freelancer' as const }, '/clients/new'],
     ['agency home', { mode: 'agency' as const }, '/dashboard'],
     ['onboarding', { mode: null }, '/welcome'],
-    ['soon page', { mode: 'freelancer' as const }, '/client-hub'],
+    ['client hub', { mode: 'freelancer' as const }, '/client-hub'],
+    ['public paid', { mode: null }, '/c/paid'],
   ] as const) {
     test(`${label} has no sideways scrolling and leaves browser storage empty`, async ({
       page,

@@ -1,10 +1,10 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
-import { NotFoundError } from '@scaleon/shared';
+import { NotFoundError } from '@scaleos/shared';
 import { z } from 'zod';
 import { CurrentAuth, CurrentMeta, Public, RequirePermissions, type AuthContext, type RequestMeta, RequireFeature, SkipFeatureCheck } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { RecruitmentService } from './recruitment.service';
-import { FEATURES } from '@scaleon/types';
+import { FEATURES } from '@scaleos/types';
 import { Throttle } from '@nestjs/throttler';
 
 const stageEnum = z.enum([

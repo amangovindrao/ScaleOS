@@ -21,7 +21,7 @@ Decision record: `docs/DECISIONS/ADR-007-rest-api-standards.md`. Implemented fou
 
 | Header | Purpose |
 | --- | --- |
-| `Cookie: scaleon_session=…` | Session auth |
+| `Cookie: scaleos_session=…` | Session auth |
 | `X-Organization-Id` | Active organization selection (validated against membership). Optional if session already has an active org. |
 | `X-Request-Id` | Optional client correlation id (UUID); generated if absent; echoed in response and error body |
 | `Idempotency-Key` | Required for side-effecting POSTs that create money/records or trigger external effects |

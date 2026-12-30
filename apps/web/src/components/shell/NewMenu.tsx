@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { buttonClassName, cn } from '@scaleon/ui';
+import { buttonClassName } from '@scaleos/ui';
 import type { NewAction } from '@/lib/navigation';
 import { Icon } from '../icons';
 
@@ -111,65 +111,32 @@ export function NewMenu({ actions }: { actions: NewAction[] }) {
           role="menu"
           aria-labelledby={`${baseId}-button`}
           onKeyDown={onMenuKeyDown}
-          className="absolute right-0 top-full z-40 mt-2 w-[min(18rem,calc(100vw-1.5rem))] rounded-xl border border-border bg-surface p-1.5 shadow-e3"
+          className="absolute right-0 top-full z-40 mt-2 max-h-[calc(100dvh-6rem)] w-[min(18rem,calc(100vw-1.5rem))] overflow-y-auto rounded-xl border border-border bg-surface p-1.5 shadow-e3"
         >
-          {actions.map((action, index) => {
-            const content = (
-              <>
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg shadow-e1',
-                    action.soon
-                      ? 'bg-surface-subtle text-text-subtle'
-                      : 'bg-primary-soft text-primary',
-                  )}
-                >
-                  <Icon name={action.icon} className="h-5 w-5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold">{action.label}</span>
-                  <span className="block text-xs text-text-muted">{action.description}</span>
-                </span>
-                {action.soon ? (
-                  <span className="rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] font-semibold text-text-muted">
-                    Soon
-                  </span>
-                ) : null}
-              </>
-            );
-            const className = cn(
-              'flex min-h-12 w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-text focus:bg-primary-soft focus:outline-none',
-              action.soon ? 'cursor-not-allowed opacity-80' : 'hover:bg-surface-subtle',
-            );
-            const setRef = (node: HTMLElement | null) => {
-              itemRefs.current[index] = node;
-            };
-            return action.href && !action.soon ? (
-              <Link
-                key={action.id}
-                ref={setRef}
-                href={action.href}
-                role="menuitem"
-                tabIndex={-1}
-                className={className}
-                onClick={() => setOpen(false)}
+          {actions.map((action, index) => (
+            <Link
+              key={action.id}
+              ref={(node) => {
+                itemRefs.current[index] = node;
+              }}
+              href={action.href}
+              role="menuitem"
+              tabIndex={-1}
+              className="flex min-h-12 w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-text hover:bg-surface-subtle focus:bg-primary-soft focus:outline-none"
+              onClick={() => setOpen(false)}
+            >
+              <span
+                aria-hidden="true"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary shadow-e1"
               >
-                {content}
-              </Link>
-            ) : (
-              <div
-                key={action.id}
-                ref={setRef}
-                role="menuitem"
-                aria-disabled="true"
-                tabIndex={-1}
-                className={className}
-              >
-                {content}
-              </div>
-            );
-          })}
+                <Icon name={action.icon} className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold">{action.label}</span>
+                <span className="block text-xs text-text-muted">{action.description}</span>
+              </span>
+            </Link>
+          ))}
         </div>
       ) : null}
     </div>

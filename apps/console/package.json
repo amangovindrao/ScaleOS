@@ -1,0 +1,27 @@
+{
+  "name": "@scaleos/console",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ScaleOs Owner Console (Next.js App Router, separate domain)",
+  "scripts": {
+    "dev": "next dev -p 3200",
+    "dev:console": "next dev -p 3200",
+    "build": "next build",
+    "start": "next start -p 3200",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@scaleos/types": "workspace:*",
+    "@scaleos/ui": "workspace:*",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5"
+  }
+}

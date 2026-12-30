@@ -1,5 +1,5 @@
 @import 'tailwindcss';
-@import '@scaleon/ui/tokens.css';
+@import '@scaleos/ui/tokens.css';
 @source '../../../../packages/ui/src';
 
 /*
@@ -157,6 +157,73 @@
 .money {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* Interactive scrollbar: a slim track that thickens on hover and drag. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--s-color-border-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--s-color-primary) 35%, var(--s-color-border-strong));
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover,
+*::-webkit-scrollbar-thumb:active {
+  background: var(--s-color-primary);
+  border-width: 1px;
+}
+
+.scroll-area {
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.card-3d {
+  transform-style: preserve-3d;
+  transition:
+    transform 180ms var(--s-ease-out),
+    box-shadow 180ms var(--s-ease-out);
+}
+
+.card-3d:hover {
+  transform: perspective(900px) rotateX(2deg) translateY(-2px);
+  box-shadow: var(--s-shadow-e3, 0 18px 40px rgba(23, 33, 58, 0.16));
+}
+
+.glass-panel {
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: color-mix(in srgb, var(--s-color-surface) 72%, transparent);
+  box-shadow:
+    0 18px 40px rgba(23, 33, 58, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(18px) saturate(1.35);
+}
+
+.dark .glass-panel {
+  border-color: rgba(148, 163, 184, 0.28);
+  background: color-mix(in srgb, var(--s-color-surface) 78%, transparent);
+  box-shadow: 0 18px 40px rgba(2, 6, 23, 0.35);
+}
+
+.brad-panel {
+  transform: perspective(1200px) rotateX(1.2deg);
+  box-shadow:
+    0 18px 40px rgba(23, 33, 58, 0.16),
+    0 2px 0 rgba(255, 255, 255, 0.8) inset;
 }
 
 @media (prefers-reduced-motion: reduce) {

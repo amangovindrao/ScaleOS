@@ -5,16 +5,26 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { BillingService } from './billing.service';
 import { FinanceReportsService } from './reports.service';
 import { GatewaysService } from './gateways.service';
-import { FEATURES } from '@scaleon/types';
+import { FEATURES } from '@scaleos/types';
 import { Throttle } from '@nestjs/throttler';
+
+/** Money stays a decimal string. JSON numbers from older clients are converted once, here. */
+const decimal = (max: number, positive = false) =>
+  z
+    .union([z.string().trim(), z.number().finite()])
+    .transform((value) => String(value))
+    .refine((value) => /^\d{1,12}(\.\d{1,4})?$/.test(value), 'Enter a valid amount')
+    .refine((value) => Number(value) <= max && (!positive || /[1-9]/.test(value)), 'Amount is out of range');
 
 const lineSchema = z.object({
   serviceId: z.string().uuid().optional().nullable(),
   description: z.string().trim().min(1).max(500),
-  quantity: z.coerce.number().positive(),
-  unitPrice: z.coerce.number().min(0),
-  discountPercent: z.coerce.number().min(0).max(100).optional(),
-  taxRatePercent: z.coerce.number().min(0).max(100).optional(),
+  quantity: decimal(1000000, true),
+  unitPrice: decimal(10000000000),
+  discountPercent: decimal(100).optional(),
+  taxRatePercent: decimal(100).optional(),
+  taxRuleKey: z.string().trim().max(40).optional().nullable(),
+  sacCode: z.string().regex(/^\d{4,8}$/).optional().nullable(),
   taxName: z.string().trim().max(60).optional().nullable(),
   taxInclusive: z.boolean().optional(),
   sortOrder: z.coerce.number().int().optional(),
@@ -28,14 +38,15 @@ const invoiceCreateSchema = z.object({
   contractId: z.string().uuid().optional().nullable(),
   milestoneId: z.string().uuid().optional().nullable(),
   currency: z.string().trim().length(3).optional(),
-  exchangeRate: z.union([z.string(), z.number()]).optional(),
+  exchangeRate: z.union([z.string().trim(), z.number().finite()]).transform(String).pipe(z.string().regex(/^\d{1,9}(\.\d{1,8})?$/)).optional(),
   issueDate: z.string().trim().optional(),
   dueDate: z.string().trim().optional(),
   paymentTermsDays: z.coerce.number().int().min(0).max(365).optional(),
   notes: z.string().max(5000).optional().nullable(),
   terms: z.string().max(5000).optional().nullable(),
   internalNotes: z.string().max(5000).optional().nullable(),
-  lines: z.array(lineSchema).min(1),
+  taxRegime: z.enum(['gst', 'non_gst']).optional(),
+  lines: z.array(lineSchema).min(1).max(200),
 });
 
 const invoiceUpdateSchema = invoiceCreateSchema.partial().extend({
@@ -54,7 +65,7 @@ const invoiceListSchema = z.object({
   search: z.string().trim().max(120).optional(),
   from: z.string().trim().optional(),
   to: z.string().trim().optional(),
-  overdueOnly: z.coerce.boolean().optional(),
+  overdueOnly: z.enum(['true', 'false', '1', '0']).transform((v) => v === 'true' || v === '1').optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(200).default(25),
 });
@@ -65,17 +76,29 @@ const paymentCreateSchema = z.object({
   invoiceId: z.string().uuid().optional().nullable(),
   clientId: z.string().uuid().optional().nullable(),
   projectId: z.string().uuid().optional().nullable(),
-  amount: z.union([z.string(), z.number()]),
+  amount: decimal(10000000000),
   currency: z.string().trim().length(3).optional(),
   method: paymentMethodEnum,
   methodLabel: z.string().trim().max(80).optional().nullable(),
   referenceNumber: z.string().trim().max(160).optional().nullable(),
   paymentDate: z.string().trim().optional(),
   notes: z.string().max(5000).optional().nullable(),
+  tds: z.object({ ruleKey: z.string().trim().min(1).max(40), amount: decimal(10000000000, true) }).optional().nullable(),
+  idempotencyKey: z.string().trim().min(8).max(100).optional(),
+});
+
+const paymentListSchema = z.object({
+  invoiceId: z.string().uuid().optional(),
+  clientId: z.string().uuid().optional(),
+  status: z.enum(['recorded', 'pending_verification', 'failed', 'refunded', 'partially_refunded', 'reversed']).optional(),
+  from: z.string().trim().optional(),
+  to: z.string().trim().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(200).default(25),
 });
 
 const refundCreateSchema = z.object({
-  amount: z.union([z.string(), z.number()]),
+  amount: decimal(10000000000),
   reason: z.string().trim().min(1).max(1000),
   notes: z.string().max(5000).optional().nullable(),
 });
@@ -94,7 +117,7 @@ const creditNoteCreateSchema = z.object({
 
 const taxRateSchema = z.object({
   name: z.string().trim().min(1).max(80),
-  ratePercent: z.union([z.string(), z.number()]),
+  ratePercent: decimal(100),
   isInclusive: z.boolean().optional(),
   isDefault: z.boolean().optional(),
   isActive: z.boolean().optional(),
@@ -317,7 +340,7 @@ export class FinanceController {
   @RequirePermissions('finance.payments.read')
   listPayments(
     @CurrentAuth() auth: AuthContext,
-    @Query(new ZodValidationPipe(invoiceListSchema.omit({ search: true, overdueOnly: true }))) query: {
+    @Query(new ZodValidationPipe(paymentListSchema)) query: {
       invoiceId?: string;
       clientId?: string;
       status?: string;
@@ -559,7 +582,7 @@ export class FinanceController {
     @Req() req: { rawBody?: Buffer; body?: unknown },
     @Body() body: unknown,
   ) {
-    const rawBody = req.rawBody ? req.rawBody.toString('utf8') : JSON.stringify(body ?? {});
+    const rawBody = req.rawBody ? req.rawBody.toString('utf8') : '';
     return this.gateways.processWebhook(connectionId, headers, rawBody, body);
   }
 }

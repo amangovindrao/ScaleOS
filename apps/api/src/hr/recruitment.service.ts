@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
-import { Prisma, withPlatformAccess, withTenant } from '@scaleon/database';
+import { Prisma, withPlatformAccess, withTenant } from '@scaleos/database';
 import type {
   DatabaseClient,
   EmploymentType,
@@ -8,9 +8,11 @@ import type {
   OfferStatus,
   RecruitmentStage,
   WorkMode,
-} from '@scaleon/database';
-import { ConflictError, NotFoundError, ValidationError } from '@scaleon/shared';
+} from '@scaleos/database';
+import { ConflictError, NotFoundError, ValidationError } from '@scaleos/shared';
+import { FEATURES } from '@scaleos/types';
 import { AuditService } from '../audit/audit.service';
+import { FeatureService } from '../features/feature.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { DB_CLIENT, PLATFORM_DB_CLIENT, type PlatformDatabaseClient } from '../database/database.service';
 import {
@@ -34,6 +36,7 @@ export class RecruitmentService {
     @Inject(DB_CLIENT) private readonly db: DatabaseClient,
     @Inject(PLATFORM_DB_CLIENT) private readonly platform: PlatformDatabaseClient,
     private readonly audit: AuditService,
+    private readonly features: FeatureService,
   ) {}
 
   async listOpenings(auth: AuthContext, query: { status?: string; search?: string }) {
@@ -677,12 +680,21 @@ export class RecruitmentService {
   private async resolvePortalKey(rawKey: string): Promise<{ organizationId: string; keyId: string } | null> {
     if (!rawKey) return null;
     const keyHash = hashKey(rawKey);
-    return withPlatformAccess(this.platform, async (tx) => {
+    const resolved = await withPlatformAccess(this.platform, async (tx) => {
       const key = await tx.careerPortalKey.findFirst({ where: { keyHash, isActive: true, revokedAt: null } });
       if (!key) return null;
+      const org = await tx.organization.findFirst({
+        where: { id: key.organizationId, status: 'active', deletedAt: null },
+        select: { id: true },
+      });
+      if (!org) return null;
       await tx.careerPortalKey.update({ where: { id: key.id }, data: { lastUsedAt: new Date() } });
       return { organizationId: key.organizationId, keyId: key.id };
     });
+    // Public routes skip the guard's feature check, so apply it here.
+    if (!resolved) return null;
+    const feature = await this.features.resolve(resolved.organizationId, FEATURES.hrFullSuite);
+    return feature.enabled ? resolved : null;
   }
 
   async portalListJobs(rawKey: string) {

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Badge, Card } from '@scaleon/ui';
+import { Alert, Badge, Card } from '@scaleos/ui';
 import { api, describeError } from '@/lib/api';
 import { useSession } from '@/components/SessionProvider';
 import { ErrorBanner, PageHeader, Skeleton, formatDateTime } from '@/components/ui';
@@ -78,7 +78,9 @@ export default function PlatformOrganizationDetailPage() {
   }, [load]);
 
   if (!canRead) {
-    return <Alert variant="danger">Platform access is required to view organization details.</Alert>;
+    return (
+      <Alert variant="danger">Platform access is required to view organization details.</Alert>
+    );
   }
 
   if (loading && !data) {
@@ -111,8 +113,22 @@ export default function PlatformOrganizationDetailPage() {
       </Link>
       <PageHeader
         title={organization.name}
-        description={organization.profile.description || `Organization profile for ${organization.name}.`}
-        actions={<Badge variant={organization.status === 'active' ? 'success' : organization.status === 'suspended' ? 'danger' : 'warning'}>{organization.status}</Badge>}
+        description={
+          organization.profile.description || `Organization profile for ${organization.name}.`
+        }
+        actions={
+          <Badge
+            variant={
+              organization.status === 'active'
+                ? 'success'
+                : organization.status === 'suspended'
+                  ? 'danger'
+                  : 'warning'
+            }
+          >
+            {organization.status}
+          </Badge>
+        }
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -138,7 +154,16 @@ export default function PlatformOrganizationDetailPage() {
               ['Website', organization.profile.website ?? '—'],
               ['Contact email', organization.profile.contactEmail ?? '—'],
               ['Phone', organization.profile.contactPhone ?? '—'],
-              ['Location', [organization.profile.city, organization.profile.state, organization.profile.country].filter(Boolean).join(', ') || '—'],
+              [
+                'Location',
+                [
+                  organization.profile.city,
+                  organization.profile.state,
+                  organization.profile.country,
+                ]
+                  .filter(Boolean)
+                  .join(', ') || '—',
+              ],
               ['Created', formatDateTime(organization.createdAt)],
               ['Owner user', organization.ownerUserId],
             ].map(([label, value]) => (
@@ -151,7 +176,9 @@ export default function PlatformOrganizationDetailPage() {
         </Card>
 
         <div className="space-y-6">
-          <Card header={<h2 className="text-base font-semibold text-text">Localization & branding</h2>}>
+          <Card
+            header={<h2 className="text-base font-semibold text-text">Localization & branding</h2>}
+          >
             {settings ? (
               <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
                 <div>
@@ -180,7 +207,9 @@ export default function PlatformOrganizationDetailPage() {
                 </div>
               </dl>
             ) : (
-              <p className="text-sm text-text-muted">No settings record exists for this organization.</p>
+              <p className="text-sm text-text-muted">
+                No settings record exists for this organization.
+              </p>
             )}
           </Card>
 
@@ -194,7 +223,17 @@ export default function PlatformOrganizationDetailPage() {
                 <div className="flex justify-between gap-2">
                   <dt className="text-text-muted">Status</dt>
                   <dd>
-                    <Badge variant={subscription.status === 'active' ? 'success' : subscription.status === 'trialing' ? 'info' : 'warning'}>{subscription.status}</Badge>
+                    <Badge
+                      variant={
+                        subscription.status === 'active'
+                          ? 'success'
+                          : subscription.status === 'trialing'
+                            ? 'info'
+                            : 'warning'
+                      }
+                    >
+                      {subscription.status}
+                    </Badge>
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
@@ -213,7 +252,9 @@ export default function PlatformOrganizationDetailPage() {
                 </div>
               </dl>
             ) : (
-              <p className="text-sm text-text-muted">No subscription is configured for this organization.</p>
+              <p className="text-sm text-text-muted">
+                No subscription is configured for this organization.
+              </p>
             )}
           </Card>
         </div>

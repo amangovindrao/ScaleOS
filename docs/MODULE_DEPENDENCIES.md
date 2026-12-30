@@ -175,9 +175,9 @@ Implemented foundations that later modules depend on:
 
 - `auth` (sessions, password recovery, register/login/logout, membership resolution) — no module dependencies; used by the global guard.
 - `audit` — depends on Prisma only; called by every module.
-- `organizations` — depends on auth, audit, `@scaleon/permissions`.
+- `organizations` — depends on auth, audit, `@scaleos/permissions`.
 - `members` (members + invitations) — depends on organizations, rbac, structure, audit.
-- `rbac` (roles) — depends on `@scaleon/permissions`, audit.
+- `rbac` (roles) — depends on `@scaleos/permissions`, audit.
 - `structure` (departments, teams) — depends on auth, audit, organizations.
 - `users` (profile) — depends on auth, audit.
 - `subscriptions` (plans, entitlements) — depends on organizations, audit; exposes feature checks for later modules.

@@ -10,5 +10,6 @@ import { WorkflowsService } from './workflows.service';
 @Module({
   controllers: [ProjectsController, TasksController, TimeController, WorkflowsController],
   providers: [ProjectsService, TasksService, TimeService, WorkflowsService],
+  exports: [ProjectsService, TasksService, TimeService],
 })
 export class ProjectsModule {}

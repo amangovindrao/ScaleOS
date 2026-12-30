@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useId, useState, type CSSProperties } from 'react';
-import { cn } from '@scaleon/ui';
+import { cn } from '@scaleos/ui';
 import { formatMoney, plural } from '@/lib/format';
 import { blockHeights, type Stage, type StageId, type StageItem } from '@/lib/money-path';
 import { Icon } from './icons';
@@ -53,7 +53,7 @@ export function MoneyPath({
       <ul className={styles.row} aria-label="Money path stages">
         {stages.map((stage, index) => {
           const expanded = selected === stage.id;
-          const full = formatMoney(stage.amount, { currency, locale });
+          const full = stage.available ? formatMoney(stage.amount, { currency, locale }) : '—';
           const style = {
             '--h-sm': `${small[index]}px`,
             '--h-lg': `${large[index]}px`,
@@ -64,7 +64,7 @@ export function MoneyPath({
             <li key={stage.id} className={styles.cell}>
               <button
                 type="button"
-                className={cn(styles.block, stage.amount <= 0 && styles.empty)}
+                className={cn(styles.block, stage.amount <= 0n && styles.empty)}
                 aria-expanded={expanded}
                 aria-controls={listId}
                 onClick={() => setSelected(expanded ? null : stage.id)}
@@ -81,11 +81,15 @@ export function MoneyPath({
                 <span className={styles.label}>{stage.label}</span>{' '}
                 <span className={styles.amount}>
                   <span className="sm:hidden" aria-hidden="true">
-                    {formatMoney(stage.amount, { currency, locale, compact: true })}
+                    {stage.available
+                      ? formatMoney(stage.amount, { currency, locale, compact: true })
+                      : full}
                   </span>
                   <span className="sr-only sm:not-sr-only">{full}</span>
                 </span>{' '}
-                <span className={styles.count}>{plural(stage.items.length, 'item')}</span>{' '}
+                <span className={styles.count}>
+                  {stage.available ? plural(stage.items.length, 'item') : 'Hidden'}
+                </span>{' '}
                 <span className={styles.meaning}>{stage.meaning}</span>
               </button>
             </li>
@@ -105,8 +109,14 @@ export function MoneyPath({
             <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
               <div className="min-w-0">
                 <h3 id={headingId} className="text-base font-semibold text-text">
-                  {open.label}: {plural(open.items.length, 'item')},{' '}
-                  <Money amount={open.amount} currency={currency} locale={locale} />
+                  {open.available ? (
+                    <>
+                      {open.label}: {plural(open.items.length, 'item')},{' '}
+                      <Money amount={open.amount} currency={currency} locale={locale} />
+                    </>
+                  ) : (
+                    open.label
+                  )}
                 </h3>
                 <p className="text-sm text-text-muted">{open.meaning}</p>
               </div>
@@ -121,14 +131,16 @@ export function MoneyPath({
             </div>
             {open.items.length === 0 ? (
               <p className="px-4 py-6 text-center text-sm text-text-muted">
-                Nothing here right now.
+                {open.available
+                  ? 'Nothing here right now.'
+                  : 'Your role or plan doesn’t include these records.'}
               </p>
             ) : (
               <ul className="divide-y divide-border">
                 {open.items.map((item) => (
                   <li key={item.id}>
                     <Link
-                      href={`/clients/${item.clientId}`}
+                      href={item.href}
                       className="flex items-center gap-3 px-4 py-3 hover:bg-surface-subtle focus-visible:outline-offset-[-2px]"
                     >
                       <span className="min-w-0 flex-1">

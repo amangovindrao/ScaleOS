@@ -26,7 +26,7 @@ async function bootstrap(): Promise<void> {
 }
 
 void bootstrap().catch((error: unknown) => {
-  const fallbackLogger = createLogger('error', 'scaleon-api-bootstrap');
+  const fallbackLogger = createLogger('error', 'scaleos-api-bootstrap');
   fallbackLogger.fatal({ err: error }, 'api_failed_to_start');
   process.exitCode = 1;
 });

@@ -17,6 +17,13 @@ export function getRequestId(res: Response, req?: Request): string {
   return typeof header === 'string' && header.length > 0 ? header : 'unknown';
 }
 
+/** Routes that carry a secret in the path. */
+const SECRET_PATHS = /(\/(?:invitations|public\/careers|public\/links)\/)[^/]+/i;
+
+export function safeLogPath(url: string): string {
+  return (url.split('?')[0] ?? '').replace(SECRET_PATHS, '$1[redacted]');
+}
+
 export function requestContextMiddleware(logger: AppLogger) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const requestId = resolveRequestId(req.header('x-request-id'));
@@ -30,7 +37,7 @@ export function requestContextMiddleware(logger: AppLogger) {
         {
           requestId,
           method: req.method,
-          path: req.originalUrl.split('?')[0],
+          path: safeLogPath(req.originalUrl),
           statusCode: res.statusCode,
           durationMs: Math.round(durationMs * 100) / 100,
           organizationId: req.header('x-organization-id') ?? undefined,

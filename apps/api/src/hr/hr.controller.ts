@@ -5,7 +5,7 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { EmployeesService } from './employees.service';
 import { InternsService } from './interns.service';
 import { PerformanceService } from './performance.service';
-import { FEATURES } from '@scaleon/types';
+import { FEATURES } from '@scaleos/types';
 
 const pageQuery = {
   page: z.coerce.number().int().min(1).default(1),

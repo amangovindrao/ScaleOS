@@ -1,4 +1,4 @@
-# ScaleOn OS
+# ScaleOs
 
 Multi-tenant **Agency Operating System** — one platform for CRM and sales, client onboarding and delivery, marketing, HR and workforce, finance, communication, analytics, automation, and AI assistant/voice across 38 modules.
 
@@ -8,7 +8,7 @@ This repository holds the technical foundation: product and architecture documen
 
 | Piece    | Path          | What it is                                                                                                                                                                                     |
 | -------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web      | `apps/web`    | Next.js 16 App Router shell, Tailwind CSS 4, consumes `@scaleon/ui` tokens                                                                                                                     |
+| Web      | `apps/web`    | Next.js 16 App Router shell, Tailwind CSS 4, consumes `@scaleos/ui` tokens                                                                                                                     |
 | API      | `apps/api`    | NestJS REST API on `:3001`, prefix `/api/v1`, health at `/healthz` and `/readyz`                                                                                                               |
 | Worker   | `apps/worker` | BullMQ worker (system queue bootstrap; requires `REDIS_URL`)                                                                                                                                   |
 | Database | `database`    | Prisma 7 schema (multi-file), SQL migration with forced RLS, seed and tenancy helpers                                                                                                          |
@@ -101,4 +101,4 @@ pnpm dev                      # API :3001, web :3000, worker
 
 Open http://localhost:3000, register a normal user, create an organization, then invite members. Platform Super Admin (created only by the bootstrap CLI) signs in and uses `/platform`. Details: `docs/DEPLOYMENT_GUIDE.md`, `docs/AUTHENTICATION.md`, `docs/API_STANDARDS.md`.
 
-Tests: `pnpm --filter @scaleon/api test` (unit test runs without a database; `platform-core.e2e.test.ts` runs only when `TEST_DATABASE_URL` or `DATABASE_URL` points to a migrated and seeded database).
+Tests: `pnpm --filter @scaleos/api test` (unit test runs without a database; `platform-core.e2e.test.ts` runs only when `TEST_DATABASE_URL` or `DATABASE_URL` points to a migrated and seeded database).

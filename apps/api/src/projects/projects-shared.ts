@@ -1,6 +1,6 @@
-import type { Prisma, TaskStatus, TenantTransaction } from '@scaleon/database';
-import { withTenant } from '@scaleon/database';
-import { ForbiddenError, NotFoundError } from '@scaleon/shared';
+import type { Prisma, TaskStatus, TenantTransaction } from '@scaleos/database';
+import { withTenant } from '@scaleos/database';
+import { ForbiddenError, NotFoundError, ValidationError } from '@scaleos/shared';
 import type { AuditService } from '../audit/audit.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { recordAudit, emitOutboxEvent } from '../crm/crm-shared';
@@ -78,7 +78,7 @@ export function parseOptionalDate(value: string | null | undefined): Date | null
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
-    throw new ForbiddenError('Invalid date value');
+    throw new ValidationError('Invalid date value');
   }
   return date;
 }
@@ -90,7 +90,7 @@ export function startOfUtcDay(date: Date): Date {
 export function parseDateOnly(value: string): Date {
   const date = new Date(`${value.slice(0, 10)}T00:00:00.000Z`);
   if (Number.isNaN(date.getTime())) {
-    throw new ForbiddenError('Invalid date value');
+    throw new ValidationError('Invalid date value');
   }
   return date;
 }

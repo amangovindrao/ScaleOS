@@ -13,8 +13,14 @@ export function panelModeFromBusinessType(businessType: string | null | undefine
 }
 
 /** The API's workspaceType decides the panel; older responses fall back to businessType. */
-export function panelModeFromOrganization(organization: { workspaceType?: string | null; profile?: { businessType?: string | null } } | null | undefined): PanelMode {
-  if (organization?.workspaceType === 'freelancer' || organization?.workspaceType === 'agency') return organization.workspaceType;
+export function panelModeFromOrganization(
+  organization:
+    | { workspaceType?: string | null; profile?: { businessType?: string | null } }
+    | null
+    | undefined,
+): PanelMode {
+  if (organization?.workspaceType === 'freelancer' || organization?.workspaceType === 'agency')
+    return organization.workspaceType;
   return panelModeFromBusinessType(organization?.profile?.businessType);
 }
 

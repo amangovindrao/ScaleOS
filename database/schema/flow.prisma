@@ -1,0 +1,276 @@
+// Lead-to-payment flow. Foreign keys are tenant-scoped composite keys declared in SQL
+// (migration 20261229000700_money_flow), so these models carry no Prisma relations.
+
+model DocumentSequence {
+  id String @id @default(uuid(7)) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  kind String @db.VarChar(30)
+  series String @db.VarChar(20)
+  lastValue Int @default(0) @map("last_value")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, kind, series])
+  @@map("document_sequences")
+}
+
+model ProposalFlow {
+  id String @id @default(uuid(7)) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  proposalId String @map("proposal_id") @db.Uuid
+  leadId String? @map("lead_id") @db.Uuid
+  depositPercent Decimal @default(0) @map("deposit_percent") @db.Decimal(7, 4)
+  contractBody String? @map("contract_body")
+  contractId String? @map("contract_id") @db.Uuid
+  projectId String? @map("project_id") @db.Uuid
+  finalInvoiceId String? @map("final_invoice_id") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, proposalId])
+  @@map("proposal_flows")
+}
+
+model ClientLink {
+  id String @id @default(uuid(7)) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  scope String @db.VarChar(20)
+  targetId String @map("target_id") @db.Uuid
+  clientId String @map("client_id") @db.Uuid
+  tokenHash String @unique @map("token_hash") @db.Char(64)
+  recipientEmail String @map("recipient_email") @db.VarChar(320)
+  snapshot Json
+  documentHash String @map("document_hash") @db.Char(64)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  usedAt DateTime? @map("used_at") @db.Timestamptz(6)
+  viewCount Int @default(0) @map("view_count")
+  lastViewedAt DateTime? @map("last_viewed_at") @db.Timestamptz(6)
+  otpHash String? @map("otp_hash") @db.Char(64)
+  otpExpiresAt DateTime? @map("otp_expires_at") @db.Timestamptz(6)
+  otpAttempts Int @default(0) @map("otp_attempts")
+  otpSendCount Int @default(0) @map("otp_send_count")
+  otpSentAt DateTime? @map("otp_sent_at") @db.Timestamptz(6)
+  createdBy String? @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([organizationId, scope, targetId])
+  @@map("client_links")
+}
+
+model SignatureRecord {
+  id String @id @default(uuid(7)) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  linkId String @map("link_id") @db.Uuid
+  scope String @db.VarChar(20)
+  targetId String @map("target_id") @db.Uuid
+  documentVersion Int @default(1) @map("document_version")
+  signerName String @map("signer_name") @db.VarChar(160)
+  signerEmail String @map("signer_email") @db.VarChar(320)
+  signedAt DateTime @map("signed_at") @db.Timestamptz(6)
+  ipAddress String? @map("ip_address") @db.VarChar(64)
+  userAgent String? @map("user_agent") @db.VarChar(400)
+  documentHash String @map("document_hash") @db.Char(64)
+  snapshot Json
+  method String @db.VarChar(30)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, linkId])
+  @@index([organizationId, scope, targetId])
+  @@map("signature_records")
+}
+
+model Deposit {
+  id String @id @default(uuid(7)) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  proposalId String @map("proposal_id") @db.Uuid
+  clientId String @map("client_id") @db.Uuid
+  amount Decimal @db.Decimal(18, 2)
+  currency String @db.Char(3)
+  status String @default("pending") @db.VarChar(20)
+  paymentId String? @map("payment_id") @db.Uuid
+  paidAt DateTime? @map("paid_at") @db.Timestamptz(6)
+  appliedInvoiceId String? @map("applied_invoice_id") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, proposalId])
+  @@map("deposits")
+}
+
+model ReceiptVoucher {
+  id String @id @default(uuid(7)) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  number String @db.VarChar(40)
+  depositId String @map("deposit_id") @db.Uuid
+  paymentId String @map("payment_id") @db.Uuid
+  clientId String @map("client_id") @db.Uuid
+  receivedOn DateTime @map("received_on") @db.Date
+  amount Decimal @db.Decimal(18, 2)
+  taxableAmount Decimal @map("taxable_amount") @db.Decimal(18, 2)
+  taxAmount Decimal @map("tax_amount") @db.Decimal(18, 2)
+  currency String @db.Char(3)
+  taxSnapshot Json @map("tax_snapshot")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, number])
+  @@unique([organizationId, depositId])
+  @@map("receipt_vouchers")
+}
+
+model ChangeOrder {
+  id String @id @default(uuid(7)) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  number String @db.VarChar(40)
+  projectId String @map("project_id") @db.Uuid
+  clientId String @map("client_id") @db.Uuid
+  contractId String? @map("contract_id") @db.Uuid
+  title String @db.VarChar(240)
+  description String
+  amount Decimal @db.Decimal(18, 2)
+  currency String @db.Char(3)
+  timelineDays Int @default(0) @map("timeline_days")
+  status String @default("draft") @db.VarChar(20)
+  sentAt DateTime? @map("sent_at") @db.Timestamptz(6)
+  decidedAt DateTime? @map("decided_at") @db.Timestamptz(6)
+  decisionNote String? @map("decision_note") @db.VarChar(1000)
+  invoiceId String? @map("invoice_id") @db.Uuid
+  taskId String? @map("task_id") @db.Uuid
+  createdBy String @map("created_by") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, number])
+  @@index([organizationId, projectId])
+  @@map("change_orders")
+}
+
+model TaxProfile {
+  id String @id @default(uuid(7)) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  stateCode String? @map("state_code") @db.VarChar(2)
+  supplierAddress String? @map("supplier_address")
+  lutNumber String? @map("lut_number") @db.VarChar(40)
+  lutValidFrom DateTime? @map("lut_valid_from") @db.Date
+  lutValidUntil DateTime? @map("lut_valid_until") @db.Date
+  defaultGstRuleKey String? @map("default_gst_rule_key") @db.VarChar(40)
+  remindersEnabled Boolean @default(false) @map("reminders_enabled")
+  reminderOffsets Json @map("reminder_offsets")
+  paymentInstructions String? @map("payment_instructions")
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId])
+  @@map("tax_profiles")
+}
+
+model ClientTaxProfile {
+  id String @id @default(uuid(7)) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  clientId String @map("client_id") @db.Uuid
+  gstin String? @db.VarChar(15)
+  stateCode String? @map("state_code") @db.VarChar(2)
+  isExport Boolean @default(false) @map("is_export")
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, clientId])
+  @@map("client_tax_profiles")
+}
+
+model TaxRule {
+  id String @id @default(uuid(7)) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  kind String @db.VarChar(10)
+  ruleKey String @map("rule_key") @db.VarChar(40)
+  label String @db.VarChar(120)
+  sectionCode String? @map("section_code") @db.VarChar(40)
+  sacCode String? @map("sac_code") @db.VarChar(8)
+  ratePercent Decimal @map("rate_percent") @db.Decimal(7, 4)
+  effectiveFrom DateTime @map("effective_from") @db.Date
+  effectiveTo DateTime? @map("effective_to") @db.Date
+  createdBy String? @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, kind, ruleKey, effectiveFrom])
+  @@map("tax_rules")
+}
+
+model InvoiceTaxDetail {
+  id String @id @default(uuid(7)) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  invoiceId String @map("invoice_id") @db.Uuid
+  regime String @db.VarChar(10)
+  supplyType String @map("supply_type") @db.VarChar(20)
+  supplierGstin String? @map("supplier_gstin") @db.VarChar(15)
+  clientGstin String? @map("client_gstin") @db.VarChar(15)
+  placeOfSupply String? @map("place_of_supply") @db.VarChar(2)
+  lutNumber String? @map("lut_number") @db.VarChar(40)
+  cgst Decimal @default(0) @db.Decimal(18, 2)
+  sgst Decimal @default(0) @db.Decimal(18, 2)
+  igst Decimal @default(0) @db.Decimal(18, 2)
+  lines Json
+  snapshot Json?
+  frozenAt DateTime? @map("frozen_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, invoiceId])
+  @@map("invoice_tax_details")
+}
+
+model PaymentTds {
+  id String @id @default(uuid(7)) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  paymentId String @map("payment_id") @db.Uuid
+  invoiceId String @map("invoice_id") @db.Uuid
+  taxRuleId String @map("tax_rule_id") @db.Uuid
+  sectionCode String @map("section_code") @db.VarChar(40)
+  ratePercent Decimal @map("rate_percent") @db.Decimal(7, 4)
+  baseAmount Decimal @map("base_amount") @db.Decimal(18, 2)
+  amount Decimal @db.Decimal(18, 2)
+  deductedOn DateTime @map("deducted_on") @db.Date
+  taxYear String @map("tax_year") @db.VarChar(9)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, paymentId])
+  @@map("payment_tds")
+}
+
+model BilledTimeEntry {
+  id String @id @default(uuid(7)) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  timeEntryId String @map("time_entry_id") @db.Uuid
+  invoiceId String @map("invoice_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, timeEntryId])
+  @@map("billed_time_entries")
+}
+
+model InvoiceReminder {
+  id String @id @default(uuid(7)) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  invoiceId String @map("invoice_id") @db.Uuid
+  reminderKey String @map("reminder_key") @db.VarChar(60)
+  kind String @db.VarChar(20)
+  status String @default("queued") @db.VarChar(20)
+  sentAt DateTime? @map("sent_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, invoiceId, reminderKey])
+  @@map("invoice_reminders")
+}
+
+model GeneratedDocument {
+  id String @id @default(uuid(7)) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  scope String @db.VarChar(20)
+  targetId String @map("target_id") @db.Uuid
+  fileName String @map("file_name") @db.VarChar(160)
+  contentHash String @map("content_hash") @db.Char(64)
+  content Bytes
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, scope, targetId, contentHash])
+  @@map("generated_documents")
+}
+

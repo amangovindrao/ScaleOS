@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { cn } from '@scaleon/ui';
+import { cn } from '@scaleos/ui';
 import { isActivePath, type NavGroup, type NavItem } from '@/lib/navigation';
 import { Icon } from '../icons';
 
@@ -14,7 +14,7 @@ function NavLink({
   pathname: string;
   onNavigate?: () => void;
 }) {
-  const active = isActivePath(pathname, item.href);
+  const active = [item.href, ...(item.also ?? [])].some((href) => isActivePath(pathname, href));
   return (
     <Link
       href={item.href}
@@ -35,11 +35,6 @@ function NavLink({
       ) : null}
       <Icon name={item.icon} className="h-5 w-5 shrink-0" />
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
-      {item.soon ? (
-        <span className="rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] font-semibold text-text-muted group-hover:bg-surface">
-          Soon
-        </span>
-      ) : null}
     </Link>
   );
 }

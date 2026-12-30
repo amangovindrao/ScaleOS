@@ -1,3 +1,5 @@
+import { fromPaise, toPaise, type MoneyValue } from './money';
+
 export interface MoneyFormatOptions {
   currency: string;
   locale?: string;
@@ -9,13 +11,17 @@ function safeCurrency(currency: string): string {
   return /^[A-Z]{3}$/.test(currency) ? currency : 'USD';
 }
 
-/** Formats an amount in major units (e.g. 1250.5 dollars). Whole amounts drop the decimals. */
+/**
+ * Formats a decimal string ("1250.5") or integer paise. The decimal string goes to Intl as text,
+ * so no float is involved. Whole amounts drop the decimals.
+ */
 export function formatMoney(
-  amount: number,
+  amount: MoneyValue | null | undefined,
   { currency, locale, compact = false }: MoneyFormatOptions,
 ): string {
-  const value = Number.isFinite(amount) ? amount : 0;
-  const whole = Number.isInteger(value);
+  const paise = toPaise(amount);
+  const value = fromPaise(paise);
+  const whole = paise % 100n === 0n;
   try {
     return new Intl.NumberFormat(locale, {
       style: 'currency',
@@ -23,10 +29,40 @@ export function formatMoney(
       notation: compact ? 'compact' : 'standard',
       maximumFractionDigits: compact ? 1 : whole ? 0 : 2,
       minimumFractionDigits: compact || whole ? 0 : 2,
-    }).format(value);
+    }).format(value as Intl.StringNumericLiteral);
   } catch {
-    return `${safeCurrency(currency)} ${value.toFixed(whole ? 0 : 2)}`;
+    return `${safeCurrency(currency)} ${whole ? value.slice(0, -3) : value}`;
   }
+}
+
+/** "YYYY-MM-DD" of a date-only API value, which arrives as UTC midnight. */
+export function dayKey(value: string | null | undefined): string {
+  return value ? value.slice(0, 10) : '';
+}
+
+/** The local calendar date as "YYYY-MM-DD". */
+export function localDayKey(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** A date-only API value as local midnight, so it never shifts a day across time zones. */
+export function parseDay(value: string): Date {
+  const [year = 0, month = 1, day = 1] = dayKey(value).split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+export function formatDay(value: string | null | undefined, locale?: string): string {
+  return value ? formatShortDate(parseDay(value), locale) : '—';
+}
+
+/** 90 -> "1h 30m". */
+export function formatMinutes(minutes: number): string {
+  const safe = Math.max(0, Math.trunc(minutes));
+  const hours = Math.floor(safe / 60);
+  const rest = safe % 60;
+  if (hours === 0) return `${rest}m`;
+  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
 }
 
 const DAY_MS = 86_400_000;

@@ -94,8 +94,8 @@ Design tokens and components: `docs/DESIGN_SYSTEM.md`, `packages/ui/src/tokens.c
 
 ## 11. Branding gap handling
 
-No official ScaleOn logo or palette was present in this repository. Until official assets are supplied:
-- Text wordmark "ScaleOn OS" in the UI header; placeholder logo slot in `apps/web/public/brand/README.md`.
+No official ScaleOs logo or palette was present in this repository. Until official assets are supplied:
+- Text wordmark "ScaleOs" in the UI header; placeholder logo slot in `apps/web/public/brand/README.md`.
 - Tokens use a neutral, accessible blue primary and slate neutrals marked provisional in `docs/DESIGN_SYSTEM.md`. Replacing `packages/ui/src/tokens.css` rebrands the entire UI.
 
 ## 12. Review checklist for UI changes

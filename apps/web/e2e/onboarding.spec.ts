@@ -6,7 +6,7 @@ test.describe('onboarding', () => {
     await page.goto('/today');
     await expect(page).toHaveURL(/\/welcome$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'Hi Asha. How will you use ScaleOn?',
+      'Hi Asha. How will you use ScaleOs?',
     );
   });
 

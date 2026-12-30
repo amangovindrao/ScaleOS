@@ -1,10 +1,20 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Alert, Badge, Button, Card } from '@scaleon/ui';
+import { Alert, Badge, Button, Card } from '@scaleos/ui';
 import { api, describeError } from '@/lib/api';
 import { useSession } from '@/components/SessionProvider';
-import { EmptyState, ErrorBanner, Field, PageHeader, TableSkeleton, formatDateTime, inputClass, selectClass } from '@/components/ui';
+import { MfaSettings } from '@/components/security/MfaSettings';
+import {
+  EmptyState,
+  ErrorBanner,
+  Field,
+  PageHeader,
+  TableSkeleton,
+  formatDateTime,
+  inputClass,
+  selectClass,
+} from '@/components/ui';
 
 interface ProfileResponse {
   profile: {
@@ -40,7 +50,14 @@ export default function ProfilePage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ firstName: '', lastName: '', phone: '', jobTitle: '', timezone: '', locale: '' });
+  const [form, setForm] = useState({
+    firstName: '',
+    lastName: '',
+    phone: '',
+    jobTitle: '',
+    timezone: '',
+    locale: '',
+  });
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '' });
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordBusy, setPasswordBusy] = useState(false);
@@ -69,7 +86,8 @@ export default function ProfilePage() {
 
   const loadSessions = useCallback(async () => {
     try {
-      setSessions(await api<SessionRow[]>('/auth/sessions'));
+      const response = await api<SessionRow[] | { items?: SessionRow[] }>('/auth/sessions');
+      setSessions(Array.isArray(response) ? response : (response.items ?? []));
     } catch {
       setSessions([]);
     }
@@ -128,7 +146,10 @@ export default function ProfilePage() {
       setSaving(true);
       setError(null);
       try {
-        const response = await api<ProfileResponse>('/users/me/avatar', { method: 'POST', body: { dataUrl } });
+        const response = await api<ProfileResponse>('/users/me/avatar', {
+          method: 'POST',
+          body: { dataUrl },
+        });
         setProfile(response.profile);
         setNotice('Profile photo updated.');
         await refresh();
@@ -191,7 +212,10 @@ export default function ProfilePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="My profile" description="Manage your contact details, photo, language, time zone and password." />
+      <PageHeader
+        title="My profile"
+        description="Manage your contact details, photo, language, time zone and password."
+      />
       {notice ? <Alert variant="success">{notice}</Alert> : null}
       {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : null}
 
@@ -200,7 +224,11 @@ export default function ProfilePage() {
           <Card>
             <div className="flex flex-col items-center text-center">
               {profile.avatarUrl ? (
-                <img src={`/api/v1${profile.avatarUrl.replace(/^\/api\/v1/, '')}`} alt="Your profile photo" className="h-24 w-24 rounded-full border border-border object-cover" />
+                <img
+                  src={`/api/v1${profile.avatarUrl.replace(/^\/api\/v1/, '')}`}
+                  alt="Your profile photo"
+                  className="h-24 w-24 rounded-full border border-border object-cover"
+                />
               ) : (
                 <span className="flex h-24 w-24 items-center justify-center rounded-full bg-primary-soft text-2xl font-semibold text-primary">
                   {(profile.firstName[0] ?? profile.email[0] ?? '?').toUpperCase()}
@@ -210,10 +238,23 @@ export default function ProfilePage() {
                 {profile.firstName} {profile.lastName}
               </p>
               <p className="text-sm text-text-muted">{profile.email}</p>
-              <Badge variant={profile.status === 'active' ? 'success' : 'warning'}>{profile.status}</Badge>
-              <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onFilePicked} />
+              <Badge variant={profile.status === 'active' ? 'success' : 'warning'}>
+                {profile.status}
+              </Badge>
+              <input
+                ref={fileInput}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={onFilePicked}
+              />
               <div className="mt-4 flex flex-wrap justify-center gap-2">
-                <Button variant="secondary" size="sm" loading={saving} onClick={() => fileInput.current?.click()}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={saving}
+                  onClick={() => fileInput.current?.click()}
+                >
                   Upload photo
                 </Button>
                 {profile.avatarUrl ? (
@@ -227,28 +268,76 @@ export default function ProfilePage() {
           </Card>
 
           <Card className="lg:col-span-2">
-            <form onSubmit={(event) => { void saveProfile(event); }} className="space-y-4">
+            <form
+              onSubmit={(event) => {
+                void saveProfile(event);
+              }}
+              className="space-y-4"
+            >
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="First name">
-                  <input required className={inputClass} value={form.firstName} onChange={(event) => setForm((prev) => ({ ...prev, firstName: event.target.value }))} />
+                  <input
+                    required
+                    className={inputClass}
+                    value={form.firstName}
+                    onChange={(event) =>
+                      setForm((prev) => ({ ...prev, firstName: event.target.value }))
+                    }
+                  />
                 </Field>
                 <Field label="Last name">
-                  <input required className={inputClass} value={form.lastName} onChange={(event) => setForm((prev) => ({ ...prev, lastName: event.target.value }))} />
+                  <input
+                    required
+                    className={inputClass}
+                    value={form.lastName}
+                    onChange={(event) =>
+                      setForm((prev) => ({ ...prev, lastName: event.target.value }))
+                    }
+                  />
                 </Field>
-                <Field label="Email" hint="Contact a platform administrator to change your sign-in email.">
+                <Field
+                  label="Email"
+                  hint="Contact a platform administrator to change your sign-in email."
+                >
                   <input className={inputClass} value={profile.email} disabled />
                 </Field>
                 <Field label="Phone">
-                  <input className={inputClass} value={form.phone} onChange={(event) => setForm((prev) => ({ ...prev, phone: event.target.value }))} placeholder="+91 98765 43210" />
+                  <input
+                    className={inputClass}
+                    value={form.phone}
+                    onChange={(event) =>
+                      setForm((prev) => ({ ...prev, phone: event.target.value }))
+                    }
+                    placeholder="+91 98765 43210"
+                  />
                 </Field>
                 <Field label="Job title">
-                  <input className={inputClass} value={form.jobTitle} onChange={(event) => setForm((prev) => ({ ...prev, jobTitle: event.target.value }))} />
+                  <input
+                    className={inputClass}
+                    value={form.jobTitle}
+                    onChange={(event) =>
+                      setForm((prev) => ({ ...prev, jobTitle: event.target.value }))
+                    }
+                  />
                 </Field>
                 <Field label="Time zone">
-                  <input className={inputClass} value={form.timezone} onChange={(event) => setForm((prev) => ({ ...prev, timezone: event.target.value }))} placeholder="Asia/Kolkata" />
+                  <input
+                    className={inputClass}
+                    value={form.timezone}
+                    onChange={(event) =>
+                      setForm((prev) => ({ ...prev, timezone: event.target.value }))
+                    }
+                    placeholder="Asia/Kolkata"
+                  />
                 </Field>
                 <Field label="Language preference">
-                  <select className={selectClass} value={form.locale} onChange={(event) => setForm((prev) => ({ ...prev, locale: event.target.value }))}>
+                  <select
+                    className={selectClass}
+                    value={form.locale}
+                    onChange={(event) =>
+                      setForm((prev) => ({ ...prev, locale: event.target.value }))
+                    }
+                  >
                     <option value="en-IN">English (India)</option>
                     <option value="en-US">English (United States)</option>
                     <option value="en-GB">English (United Kingdom)</option>
@@ -271,12 +360,38 @@ export default function ProfilePage() {
               <Alert variant="danger">{passwordError}</Alert>
             </div>
           ) : null}
-          <form onSubmit={(event) => { void changePassword(event); }} className="space-y-4">
+          <form
+            onSubmit={(event) => {
+              void changePassword(event);
+            }}
+            className="space-y-4"
+          >
             <Field label="Current password">
-              <input type="password" required autoComplete="current-password" className={inputClass} value={passwordForm.currentPassword} onChange={(event) => setPasswordForm((prev) => ({ ...prev, currentPassword: event.target.value }))} />
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                className={inputClass}
+                value={passwordForm.currentPassword}
+                onChange={(event) =>
+                  setPasswordForm((prev) => ({ ...prev, currentPassword: event.target.value }))
+                }
+              />
             </Field>
-            <Field label="New password" hint="At least 10 characters with upper and lower case letters and a number.">
-              <input type="password" required autoComplete="new-password" className={inputClass} value={passwordForm.newPassword} onChange={(event) => setPasswordForm((prev) => ({ ...prev, newPassword: event.target.value }))} />
+            <Field
+              label="New password"
+              hint="At least 10 characters with upper and lower case letters and a number."
+            >
+              <input
+                type="password"
+                required
+                autoComplete="new-password"
+                className={inputClass}
+                value={passwordForm.newPassword}
+                onChange={(event) =>
+                  setPasswordForm((prev) => ({ ...prev, newPassword: event.target.value }))
+                }
+              />
             </Field>
             <Button type="submit" loading={passwordBusy}>
               Change password
@@ -288,21 +403,34 @@ export default function ProfilePage() {
           {sessions === null ? (
             <TableSkeleton rows={2} />
           ) : sessions.length === 0 ? (
-            <EmptyState title="No sessions listed" description="Your current session may have expired. Sign in again to manage sessions." />
+            <EmptyState
+              title="No sessions listed"
+              description="Your current session may have expired. Sign in again to manage sessions."
+            />
           ) : (
             <ul className="divide-y divide-border">
               {sessions.map((session) => (
-                <li key={session.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+                <li
+                  key={session.id}
+                  className="flex items-center justify-between gap-3 py-3 text-sm"
+                >
                   <div className="min-w-0">
                     <p className="truncate font-medium text-text">
-                      {session.userAgent?.slice(0, 48) || 'Unknown device'} {session.current ? <Badge variant="info">Current</Badge> : null}
+                      {session.userAgent?.slice(0, 48) || 'Unknown device'}{' '}
+                      {session.current ? <Badge variant="info">Current</Badge> : null}
                     </p>
                     <p className="text-xs text-text-muted">
-                      {session.ipAddress ?? 'Unknown IP'} · last used {formatDateTime(session.lastUsedAt)} · expires {formatDateTime(session.expiresAt)}
+                      {session.ipAddress ?? 'Unknown IP'} · last used{' '}
+                      {formatDateTime(session.lastUsedAt)} · expires{' '}
+                      {formatDateTime(session.expiresAt)}
                     </p>
                   </div>
                   {!session.current ? (
-                    <button type="button" onClick={() => void revokeSession(session.id)} className="h-9 shrink-0 rounded-md px-3 text-sm text-danger hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-focus-ring">
+                    <button
+                      type="button"
+                      onClick={() => void revokeSession(session.id)}
+                      className="h-9 shrink-0 rounded-md px-3 text-sm text-danger hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-focus-ring"
+                    >
                       Revoke
                     </button>
                   ) : null}
@@ -312,6 +440,8 @@ export default function ProfilePage() {
           )}
         </Card>
       </div>
+
+      <MfaSettings onSessionsChanged={() => void loadSessions()} />
     </div>
   );
 }

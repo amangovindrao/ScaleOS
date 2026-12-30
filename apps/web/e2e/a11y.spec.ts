@@ -44,10 +44,10 @@ const CHECKS: Check[] = [
       await page.locator('[data-stage="invoiced"]').click();
     },
   },
-  { name: 'today empty', scenario: { mode: 'freelancer' }, url: '/today?demo=empty' },
+  { name: 'today empty', scenario: { mode: 'freelancer', emptyRecords: true }, url: '/today' },
   { name: 'clients', scenario: { mode: 'freelancer' }, url: '/clients' },
-  { name: 'clients empty', scenario: { mode: 'freelancer' }, url: '/clients?demo=empty' },
-  { name: 'clients error', scenario: { mode: 'freelancer' }, url: '/clients?demo=error' },
+  { name: 'clients empty', scenario: { mode: 'freelancer', emptyRecords: true }, url: '/clients' },
+  { name: 'clients error', scenario: { mode: 'freelancer', failClients: true }, url: '/clients' },
   { name: 'client detail', scenario: { mode: 'freelancer' }, url: '/clients/northwind' },
   {
     name: 'client detail money tab',
@@ -58,15 +58,16 @@ const CHECKS: Check[] = [
     },
   },
   {
-    name: 'client detail activity tab',
+    name: 'client detail work tab',
     scenario: { mode: 'freelancer' },
     url: '/clients/northwind',
     prepare: async (page) => {
-      await page.getByRole('tab', { name: 'Activity' }).click();
+      await page.getByRole('tab', { name: 'Work' }).click();
     },
   },
   { name: 'add client', scenario: { mode: 'freelancer' }, url: '/clients/new' },
-  { name: 'soon page', scenario: { mode: 'freelancer' }, url: '/proposals' },
+  { name: 'proposals', scenario: { mode: 'freelancer' }, url: '/proposals' },
+  { name: 'public invalid link', scenario: { mode: null }, url: '/c' },
   { name: 'agency home', scenario: { mode: 'agency' }, url: '/dashboard' },
   { name: 'agency clients', scenario: { mode: 'agency' }, url: '/clients' },
   {

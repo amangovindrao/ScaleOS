@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { withPlatformAccess, withTenant, type DatabaseClient, type TenantTransaction } from '@scaleon/database';
-import { ForbiddenError, NotFoundError, ValidationError } from '@scaleon/shared';
+import { withPlatformAccess, withTenant, type DatabaseClient, type TenantTransaction } from '@scaleos/database';
+import { ForbiddenError, NotFoundError, ValidationError } from '@scaleos/shared';
 import { AuditService } from '../audit/audit.service';
 import { FeatureService } from '../features/feature.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';

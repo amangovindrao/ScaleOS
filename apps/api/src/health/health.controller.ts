@@ -1,6 +1,6 @@
 import { Controller, Get, Inject, Res } from '@nestjs/common';
-import { checkDatabaseHealth, type DatabaseClient } from '@scaleon/database';
-import type { HealthResponse, ReadinessCheck, ReadinessResponse } from '@scaleon/types';
+import { checkDatabaseHealth, type DatabaseClient } from '@scaleos/database';
+import type { HealthResponse, ReadinessCheck, ReadinessResponse } from '@scaleos/types';
 import type { Response } from 'express';
 import { API_RELEASE } from '../common/constants';
 import { APP_CONFIG, type AppConfig } from '../config/app-config';

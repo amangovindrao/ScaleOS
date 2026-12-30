@@ -5,7 +5,7 @@ import { mockApi, test, type Scenario } from './fixtures';
 
 /**
  * Captures review screenshots at 1280px (desktop project) and 360px (mobile project) into
- * docs/screenshots/panel-ui. Run with: pnpm --filter @scaleon/web e2e:screenshots
+ * docs/screenshots/panel-ui. Run with: pnpm --filter @scaleos/web e2e:screenshots
  */
 const OUT_DIR = path.resolve(__dirname, '../../../docs/screenshots/panel-ui');
 mkdirSync(OUT_DIR, { recursive: true });
@@ -51,7 +51,12 @@ const SHOTS: Shot[] = [
       await page.locator('[data-stage="invoiced"]').click();
     },
   },
-  { name: '05-today-empty', scenario: freelancer, url: '/today?demo=empty', fullPage: true },
+  {
+    name: '05-today-empty',
+    scenario: { mode: 'freelancer', emptyRecords: true },
+    url: '/today',
+    fullPage: true,
+  },
   { name: '06-clients', scenario: freelancer, url: '/clients', fullPage: true },
   { name: '07-client-detail', scenario: freelancer, url: '/clients/northwind', fullPage: true },
   {
@@ -81,12 +86,20 @@ const SHOTS: Shot[] = [
       await page.getByRole('button', { name: 'New' }).click();
     },
   },
-  { name: '12-soon-page', scenario: freelancer, url: '/money' },
+  { name: '12-money', scenario: freelancer, url: '/money' },
   { name: '13-agency-home', scenario: agency, url: '/dashboard', fullPage: true },
   { name: '14-agency-clients', scenario: agency, url: '/clients' },
-  { name: '15-clients-loading', scenario: freelancer, url: '/clients?demo=loading' },
-  { name: '16-clients-error', scenario: freelancer, url: '/clients?demo=error' },
-  { name: '17-clients-empty', scenario: freelancer, url: '/clients?demo=empty' },
+  { name: '15-clients-loading', scenario: freelancer, url: '/clients' },
+  {
+    name: '16-clients-error',
+    scenario: { mode: 'freelancer', failClients: true },
+    url: '/clients',
+  },
+  {
+    name: '17-clients-empty',
+    scenario: { mode: 'freelancer', emptyRecords: true },
+    url: '/clients',
+  },
   {
     name: '18-workspace-error',
     scenario: { mode: 'freelancer', failOrganizationLoad: true },

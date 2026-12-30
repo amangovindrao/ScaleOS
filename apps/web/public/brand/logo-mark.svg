@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="scaleos-bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3b63f6" />
+      <stop offset="100%" stop-color="#2244c2" />
+    </linearGradient>
+    <linearGradient id="scaleos-shine" x1="16" y1="14" x2="48" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
+      <stop offset="100%" stop-color="#dbe6fe" stop-opacity="0.95" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#scaleos-bg)" />
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1.5" />
+  <!-- Ascending geometric S / scale bars -->
+  <path
+    d="M21 24.5C21 19.8056 24.8056 16 29.5 16H43C44.6569 16 46 17.3431 46 19C46 20.6569 44.6569 22 43 22H29.5C28.1193 22 27 23.1193 27 24.5C27 25.8807 28.1193 27 29.5 27H34.5C40.299 27 45 31.701 45 37.5C45 43.299 40.299 48 34.5 48H21C19.3431 48 18 46.6569 18 45C18 43.3431 19.3431 42 21 42H34.5C36.9853 42 39 39.9853 39 37.5C39 35.0147 36.9853 33 34.5 33H29.5C24.8056 33 21 29.1944 21 24.5Z"
+    fill="url(#scaleos-shine)"
+  />
+  <circle cx="44" cy="20" r="2.5" fill="#93b4ff" opacity="0.55" />
+</svg>

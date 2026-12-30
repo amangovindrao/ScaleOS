@@ -3,7 +3,7 @@ import { defineConfig } from 'prisma/config';
 
 config({ path: ['.env', '../.env'], quiet: true });
 
-const fallbackUrl = 'postgresql://localhost:5432/scaleon_os';
+const fallbackUrl = 'postgresql://localhost:5432/scaleos';
 
 export default defineConfig({
   schema: 'schema',

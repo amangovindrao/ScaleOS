@@ -1,16 +1,21 @@
 import Link from 'next/link';
 
-/** Raised "S" tile plus wordmark. The tile is decorative; the link text names the product. */
+/** Raised "S" logo mark plus ScaleOs wordmark. The mark is decorative; the link text names the product. */
 export function Brand({ href }: { href: string }) {
   return (
     <Link href={href} className="flex min-h-11 items-center gap-2.5 rounded-md">
-      <span
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/brand/logo-mark.svg"
+        alt=""
+        width={36}
+        height={36}
         aria-hidden="true"
-        className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-primary font-display text-base font-bold text-primary-text shadow-button [transform:perspective(200px)_rotateX(12deg)]"
-      >
-        S
+        className="h-9 w-9 shrink-0 rounded-[10px] shadow-button"
+      />
+      <span className="font-display text-lg font-bold tracking-tight text-text">
+        Scale<span className="text-primary">Os</span>
       </span>
-      <span className="font-display text-lg font-bold tracking-tight text-text">ScaleOn</span>
     </Link>
   );
 }

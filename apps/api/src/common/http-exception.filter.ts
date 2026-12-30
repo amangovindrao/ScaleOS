@@ -6,9 +6,9 @@ import {
   Inject,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { Prisma } from '@scaleon/database';
-import { isAppError, toErrorEnvelope } from '@scaleon/shared';
-import type { ApiErrorCode, ApiErrorEnvelope } from '@scaleon/types';
+import { Prisma } from '@scaleos/database';
+import { isAppError, toErrorEnvelope } from '@scaleos/shared';
+import type { ApiErrorCode, ApiErrorEnvelope } from '@scaleos/types';
 import { APP_LOGGER, type AppLogger } from './logger';
 import { getRequestId } from './request-context.middleware';
 
@@ -87,6 +87,56 @@ export class AllExceptionsFilter implements ExceptionFilter {
           requestId,
         },
       } satisfies ApiErrorEnvelope);
+      return;
+    }
+
+    // body-parser errors (oversized or malformed JSON) are the caller's fault, not a crash.
+    const parserStatus = (exception as { status?: unknown; type?: unknown } | null)?.status;
+    if (
+      typeof parserStatus === 'number' &&
+      typeof (exception as { type?: unknown }).type === 'string' &&
+      parserStatus >= 400 &&
+      parserStatus < 500
+    ) {
+      const code = STATUS_TO_CODE[parserStatus] ?? 'VALIDATION_FAILED';
+      res.status(parserStatus).json({
+        error: { code, message: CODE_MESSAGES[code] ?? 'Request failed', details: null, requestId },
+      } satisfies ApiErrorEnvelope);
+      return;
+    }
+
+    if (exception instanceof Prisma.PrismaClientKnownRequestError && exception.code === 'P2002') {
+      res.status(409).json({
+        error: {
+          code: 'CONFLICT',
+          message: 'A record with these details already exists.',
+          details: null,
+          requestId,
+        },
+      } satisfies ApiErrorEnvelope);
+      return;
+    }
+
+    if (exception instanceof Error && exception.name.startsWith('PrismaClient')) {
+      // Prisma messages can quote the values of the failed query, which may be personal data.
+      this.logger.error(
+        {
+          requestId,
+          err: {
+            type: exception.name,
+            code: (exception as { code?: unknown }).code,
+            model: (exception as { meta?: { modelName?: unknown } }).meta?.modelName,
+            constraint: /constraint \\?"([a-z0-9_]+)/.exec(exception.message)?.[1],
+            stack: (exception.stack ?? '')
+              .split('\n')
+              .filter((line) => line.trim().startsWith('at '))
+              .slice(0, 8)
+              .join('\n'),
+          },
+        },
+        'unhandled_exception',
+      );
+      res.status(500).json(toErrorEnvelope(null, requestId));
       return;
     }
 

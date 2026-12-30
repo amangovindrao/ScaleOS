@@ -29,7 +29,7 @@ export const genericWebhookProvider: ProviderAdapter = {
         label: 'Webhook signing secret',
         secret: true,
         required: false,
-        help: 'Shared secret used to sign every request in the X-Signature header. Leave empty to have ScaleOn generate one.',
+        help: 'Shared secret used to sign every request in the X-Signature header. Leave empty to have ScaleOs generate one.',
       },
     ],
     envRequirements: [],

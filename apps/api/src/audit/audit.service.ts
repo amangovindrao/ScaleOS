@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { withPlatformAccess, type PlatformClient, type TenantTransaction } from '@scaleon/database';
+import { withPlatformAccess, type PlatformClient, type TenantTransaction } from '@scaleos/database';
 
 export type AuditActorType = 'user' | 'platform_admin' | 'system' | 'ai' | 'integration';
 
@@ -38,9 +38,9 @@ export class AuditService {
         action: input.action,
         resourceType: input.resourceType,
         resourceId: input.resourceId ?? null,
-        beforeState: jsonValue(input.beforeState),
-        afterState: jsonValue(input.afterState),
-        metadata: jsonValue(input.metadata),
+        beforeState: jsonValue(redactSecrets(jsonValue(input.beforeState))),
+        afterState: jsonValue(redactSecrets(jsonValue(input.afterState))),
+        metadata: jsonValue(redactSecrets(jsonValue(input.metadata))),
         requestId: input.requestId ?? null,
       },
     });
@@ -63,15 +63,28 @@ export const AUDIT_REDACTED_KEYS = [
   'cookie',
 ];
 
-export function redactMetadata(value: Record<string, unknown>): Record<string, unknown> {
+const SECRET_KEY =
+  /(password|passwd|secret|token|tokenhash|keyhash|codehash|otphash|apikey|credentialsencrypted|authorization|cookie)$/i;
+
+function isSecretKey(key: string): boolean {
+  const normalized = key.replace(/[_-]/g, '');
+  return SECRET_KEY.test(normalized) || /^(otp|credentials)$/i.test(normalized);
+}
+
+/** Removes secret-bearing keys at any depth before a snapshot reaches the append-only log. */
+export function redactSecrets(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redactSecrets);
+  if (value === null || typeof value !== 'object') return value;
   const result: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value)) {
-    if (AUDIT_REDACTED_KEYS.includes(key.toLowerCase())) {
-      continue;
-    }
-    result[key] = entry;
+    if (isSecretKey(key) && typeof entry !== 'boolean') continue;
+    result[key] = redactSecrets(entry);
   }
   return result;
+}
+
+export function redactMetadata(value: Record<string, unknown>): Record<string, unknown> {
+  return redactSecrets(value) as Record<string, unknown>;
 }
 
 

@@ -33,7 +33,7 @@ export const SystemCatalog = {
   platformSettings: [
     {
       key: PlatformSettingKeys.productName,
-      value: 'ScaleOn OS',
+      value: 'ScaleOs',
       description: 'Product name shown in the API system info and UI shell',
     },
     {

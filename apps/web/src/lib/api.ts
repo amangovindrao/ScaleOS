@@ -9,7 +9,13 @@ export class ApiClientError extends Error {
   readonly details: ApiErrorDetail[] | null;
   readonly requestId: string | null;
 
-  constructor(status: number, code: string, message: string, details: ApiErrorDetail[] | null, requestId: string | null) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    details: ApiErrorDetail[] | null,
+    requestId: string | null,
+  ) {
     super(message);
     this.name = 'ApiClientError';
     this.status = status;
@@ -45,6 +51,11 @@ export interface ApiRequestOptions {
  */
 let csrfToken: string | null = null;
 
+/** Header for requests that cannot use `api()`, such as audio downloads. */
+export function csrfHeader(): Record<string, string> {
+  return csrfToken ? { 'x-csrf-token': csrfToken } : {};
+}
+
 export function setCsrfToken(token: string | null): void {
   csrfToken = token;
 }
@@ -70,7 +81,13 @@ export async function api<T>(path: string, options: ApiRequestOptions = {}): Pro
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
-    throw new ApiClientError(0, 'NETWORK_ERROR', 'Could not reach the ScaleOn OS API. Check that the server is running.', null, null);
+    throw new ApiClientError(
+      0,
+      'NETWORK_ERROR',
+      'Could not reach the ScaleOs API. Check that the server is running.',
+      null,
+      null,
+    );
   }
   const text = await response.text();
   let payload: unknown = null;
@@ -82,7 +99,16 @@ export async function api<T>(path: string, options: ApiRequestOptions = {}): Pro
     }
   }
   if (!response.ok) {
-    const envelope = (payload as { error?: { code?: string; message?: string; details?: ApiErrorDetail[] | null; requestId?: string | null } } | null)?.error;
+    const envelope = (
+      payload as {
+        error?: {
+          code?: string;
+          message?: string;
+          details?: ApiErrorDetail[] | null;
+          requestId?: string | null;
+        };
+      } | null
+    )?.error;
     throw new ApiClientError(
       response.status,
       envelope?.code ?? 'REQUEST_FAILED',

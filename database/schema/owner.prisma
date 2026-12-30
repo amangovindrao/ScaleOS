@@ -1,0 +1,131 @@
+// Owner Console (dual_panel_plan_v2.md section 12). Only the console database login can read these.
+
+model OwnerAccount {
+  id          String    @id @db.Uuid
+  email       String    @db.VarChar(320)
+  displayName String    @map("display_name") @db.VarChar(120)
+  status      String    @default("active") @db.VarChar(20)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastLoginAt DateTime? @map("last_login_at") @db.Timestamptz(6)
+
+  credentials      OwnerCredential[]
+  accessKeys       OwnerAccessKey[]
+  enrollmentTokens OwnerEnrollmentToken[]
+  challenges       OwnerChallenge[]
+  sessions         OwnerSession[]
+  recoveryCodes    OwnerRecoveryCode[]
+  auditEvents      OwnerAuditEvent[]
+
+  @@map("owner_accounts")
+}
+
+model OwnerCredential {
+  id           String    @id @db.Uuid
+  ownerId      String    @map("owner_id") @db.Uuid
+  credentialId String    @unique @map("credential_id")
+  publicKey    Bytes     @map("public_key")
+  counter      BigInt    @default(0)
+  transports   String[]  @default([])
+  deviceType   String?   @map("device_type") @db.VarChar(20)
+  backedUp     Boolean   @default(false) @map("backed_up")
+  label        String    @db.VarChar(80)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(6)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  owner OwnerAccount @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@map("owner_credentials")
+}
+
+model OwnerAccessKey {
+  id        String    @id @db.Uuid
+  ownerId   String    @map("owner_id") @db.Uuid
+  label     String    @db.VarChar(80)
+  codeHash  String    @map("code_hash")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  owner OwnerAccount @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@index([ownerId])
+  @@map("owner_access_keys")
+}
+
+model OwnerEnrollmentToken {
+  id          String    @id @db.Uuid
+  ownerId     String    @map("owner_id") @db.Uuid
+  tokenHash   String    @unique @map("token_hash") @db.Char(64)
+  purpose     String    @db.VarChar(20)
+  keysAllowed Int       @map("keys_allowed")
+  keysAdded   Int       @default(0) @map("keys_added")
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt      DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  owner OwnerAccount @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@map("owner_enrollment_tokens")
+}
+
+model OwnerChallenge {
+  id        String    @id @db.Uuid
+  ownerId   String?   @map("owner_id") @db.Uuid
+  purpose   String    @db.VarChar(20)
+  challenge String
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  owner OwnerAccount? @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@map("owner_challenges")
+}
+
+model OwnerSession {
+  id           String    @id @db.Uuid
+  ownerId      String    @map("owner_id") @db.Uuid
+  tokenHash    String    @unique @map("token_hash") @db.Char(64)
+  ipAddress    String?   @map("ip_address") @db.VarChar(64)
+  userAgent    String?   @map("user_agent") @db.VarChar(400)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt   DateTime  @default(now()) @map("last_used_at") @db.Timestamptz(6)
+  reverifiedAt DateTime? @map("reverified_at") @db.Timestamptz(6)
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  owner OwnerAccount @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@map("owner_sessions")
+}
+
+model OwnerRecoveryCode {
+  id        String    @id @db.Uuid
+  ownerId   String    @map("owner_id") @db.Uuid
+  codeHash  String    @unique @map("code_hash") @db.Char(64)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  owner OwnerAccount @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@map("owner_recovery_codes")
+}
+
+model OwnerAuditEvent {
+  seq        BigInt   @id @default(autoincrement())
+  id         String   @unique @db.Uuid
+  ownerId    String?  @map("owner_id") @db.Uuid
+  action     String   @db.VarChar(120)
+  targetType String?  @map("target_type") @db.VarChar(60)
+  targetId   String?  @map("target_id") @db.VarChar(120)
+  details    Json?
+  ipAddress  String?  @map("ip_address") @db.VarChar(64)
+  userAgent  String?  @map("user_agent") @db.VarChar(400)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  prevHash   String   @map("prev_hash") @db.Char(64)
+  hash       String   @unique @db.Char(64)
+
+  owner OwnerAccount? @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@map("owner_audit_events")
+}

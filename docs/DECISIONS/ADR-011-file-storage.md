@@ -5,7 +5,7 @@
 
 ## Context
 
-ScaleOn OS stores avatars, project assets, client uploads, receipts, generated PDFs and optional voice audio. Files must be tenant-scoped, never publicly listed, validated (type/size/malware), quota-limited (M35), and the platform must run locally with zero paid services while deploying to any object storage.
+ScaleOs stores avatars, project assets, client uploads, receipts, generated PDFs and optional voice audio. Files must be tenant-scoped, never publicly listed, validated (type/size/malware), quota-limited (M35), and the platform must run locally with zero paid services while deploying to any object storage.
 
 ## Options
 

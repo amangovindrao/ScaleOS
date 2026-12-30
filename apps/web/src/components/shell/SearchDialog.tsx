@@ -2,12 +2,13 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { cn } from '@scaleon/ui';
+import { cn } from '@scaleos/ui';
 import { searchItems, type SearchGroup, type SearchItem } from '@/lib/search';
 import { Icon } from '../icons';
 
 const GROUP_LABELS: Record<SearchGroup, string> = {
   Clients: 'Clients',
+  Records: 'Work',
   Pages: 'Pages',
   Create: 'Create new',
 };
@@ -20,10 +21,13 @@ export function SearchDialog({
   open,
   onClose,
   items,
+  status,
 }: {
   open: boolean;
   onClose: () => void;
   items: SearchItem[];
+  /** Progress or failure of loading records from the API. */
+  status?: string | null;
 }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -56,7 +60,7 @@ export function SearchDialog({
   };
 
   const go = (item: SearchItem | undefined) => {
-    if (!item || item.disabled || !item.href) return;
+    if (!item?.href) return;
     const href = item.href;
     dialogRef.current?.close();
     router.push(href);
@@ -73,7 +77,7 @@ export function SearchDialog({
   };
 
   const optionId = (item: SearchItem) => `${baseId}-opt-${item.id}`;
-  const grouped = (['Clients', 'Pages', 'Create'] as SearchGroup[])
+  const grouped = (['Clients', 'Records', 'Pages', 'Create'] as SearchGroup[])
     .map((group) => ({ group, entries: results.filter((item) => item.group === group) }))
     .filter((entry) => entry.entries.length > 0);
 
@@ -150,24 +154,17 @@ export function SearchDialog({
                     id={optionId(item)}
                     role="option"
                     aria-selected={selected}
-                    aria-disabled={item.disabled || undefined}
                     onMouseMove={() => setActiveIndex(results.indexOf(item))}
                     onClick={() => go(item)}
                     className={cn(
                       'flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-3 text-sm',
                       selected ? 'bg-primary-soft text-primary' : 'text-text',
-                      item.disabled && 'cursor-not-allowed',
                     )}
                   >
                     <span className="min-w-0 flex-1 truncate font-semibold">{item.label}</span>
                     {item.hint ? (
                       <span className="hidden truncate text-xs text-text-muted sm:inline">
                         {item.hint}
-                      </span>
-                    ) : null}
-                    {item.disabled ? (
-                      <span className="rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] font-semibold text-text-muted">
-                        Soon
                       </span>
                     ) : null}
                   </div>
@@ -181,6 +178,11 @@ export function SearchDialog({
             </p>
           ) : null}
         </div>
+        {status ? (
+          <p role="status" className="border-t border-border px-4 py-2 text-xs text-text-muted">
+            {status}
+          </p>
+        ) : null}
         <p className="sr-only" aria-live="polite">
           {results.length === 0 ? 'No results' : `${results.length} results`}
         </p>

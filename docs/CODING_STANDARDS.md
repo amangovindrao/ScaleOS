@@ -25,14 +25,14 @@ Applies to all TypeScript/JavaScript in the workspace (apps, packages, database,
 
 ## 3. Imports & boundaries
 
-- Import workspace packages only via `@scaleon/<name>`; never deep relative paths across packages.
-- Apps/packages must not import from each other's `src` except `@scaleon/database` package name.
+- Import workspace packages only via `@scaleos/<name>`; never deep relative paths across packages.
+- Apps/packages must not import from each other's `src` except `@scaleos/database` package name.
 - Domain module folders may import from `foundation/*`, `shared`, and their own files — never another domain module's internals (`docs/MODULE_DEPENDENCIES.md`).
 - No circular imports; types via `import type`.
 
 ## 4. Error handling
 
-- Throw typed `AppError` subclasses from `@scaleon/shared` for expected failures; never throw strings.
+- Throw typed `AppError` subclasses from `@scaleos/shared` for expected failures; never throw strings.
 - Never swallow errors silently (empty `catch {}` is a lint error); log with context or rethrow.
 - Never return raw Prisma/HTTP errors to clients; global filter maps them.
 - Async code: always `await`; floating promises are lint errors (`no-floating-promises`).
@@ -42,7 +42,7 @@ Applies to all TypeScript/JavaScript in the workspace (apps, packages, database,
 - All external input (HTTP, env, queue payloads, AI tool args) validated with zod; types inferred from schemas (`z.infer`) where possible.
 - Avoid `as` casts; if unavoidable, narrow immediately.
 - Discriminated unions for state machines; exhaustive `switch` with `never` check.
-- Shared contract types live in `@scaleon/types` / `@scaleon/validation`.
+- Shared contract types live in `@scaleos/types` / `@scaleos/validation`.
 
 ## 6. Database access
 
@@ -77,7 +77,7 @@ Applies to all TypeScript/JavaScript in the workspace (apps, packages, database,
 - Co-locate unit tests `src/**/__tests__/*.test.ts`; integration tests in `test/`.
 - Descriptive test names: "returns 404 when organization belongs to another tenant".
 - Arrange–Act–Assert; no dependence on test execution order; unique data per run.
-- Use `@scaleon/*` imports like production code.
+- Use `@scaleos/*` imports like production code.
 
 ## 11. Comments & docs
 

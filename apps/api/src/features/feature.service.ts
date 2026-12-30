@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { withTenant, type DatabaseClient, type TenantTransaction } from '@scaleon/database';
-import { FeatureNotEntitledError, LimitReachedError } from '@scaleon/shared';
+import { withTenant, type DatabaseClient, type TenantTransaction } from '@scaleos/database';
+import { FeatureNotEntitledError, LimitReachedError } from '@scaleos/shared';
 import { DB_CLIENT } from '../database/database.service';
 
 export interface ResolvedFeature {
@@ -181,6 +181,7 @@ const LIMIT_LABELS: Record<string, string> = {
   'limit.active_projects': 'active projects',
   'limit.storage_mb': 'MB of storage',
   'limit.ai_requests_monthly': 'AI requests this month',
+  'limit.brad_requests_monthly': 'Brad requests this month',
 };
 
 function limitMessage(key: string, limit: number): string {

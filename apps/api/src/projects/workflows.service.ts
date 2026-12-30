@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { DatabaseClient, Prisma, TenantTransaction } from '@scaleon/database';
-import { ConflictError, ForbiddenError, NotFoundError } from '@scaleon/shared';
+import type { DatabaseClient, Prisma, TenantTransaction } from '@scaleos/database';
+import { ConflictError, ForbiddenError, NotFoundError } from '@scaleos/shared';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { DB_CLIENT } from '../database/database.service';
 import { auditResource, emitOutboxEvent, withDeliveryTenant } from './projects-shared';

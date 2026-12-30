@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { Badge, type BadgeVariant } from '@scaleon/ui';
+import { Badge, type BadgeVariant } from '@scaleos/ui';
 import { Icon } from '@/components/icons';
 import { useSession } from '@/components/SessionProvider';
 import { useWorkspace } from '@/components/WorkspaceProvider';
@@ -147,6 +147,21 @@ export default function AgencyHomePage() {
         }
         actions={invite}
       />
+
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {(
+          [
+            ['Leads', '/leads'],
+            ['Clients', '/clients'],
+            ['Projects', '/projects'],
+            ['Interns', '/interns'],
+          ] as const
+        ).map(([label, href]) => (
+          <Link key={href} href={href} className="glass-panel rounded-2xl px-4 py-4 font-semibold hover:bg-primary-soft">
+            {label}
+          </Link>
+        ))}
+      </section>
 
       <section
         aria-label="Team at a glance"

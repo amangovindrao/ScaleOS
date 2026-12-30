@@ -61,7 +61,7 @@ Outbox `status`: `pending` → `processing` → `published` | `failed` → `dead
 
 - Entry `apps/worker/src/main.ts`: loads config (zod-validated env), creates Redis connection from `REDIS_URL` (Valkey-compatible), registers workers per queue, handles `SIGINT`/`SIGTERM` with `worker.close()` and connection quit.
 - If `REDIS_URL` is missing → exits with clear error code and message (does not crash-loop silently).
-- Health for containers: worker writes a heartbeat key (`scaleon:worker:heartbeat`) and exposes no HTTP port initially; container healthcheck uses `node dist/healthcheck.js` (planned when deployed with Docker).
+- Health for containers: worker writes a heartbeat key (`scaleos:worker:heartbeat`) and exposes no HTTP port initially; container healthcheck uses `node dist/healthcheck.js` (planned when deployed with Docker).
 - Concurrency per queue configurable via env (`WORKER_CONCURRENCY`).
 - Logs: JSON with `queue`, `jobId`, `jobName`, `organizationId`, `eventId`, `attempt`, `durationMs`, `outcome`.
 

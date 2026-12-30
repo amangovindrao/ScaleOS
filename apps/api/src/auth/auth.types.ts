@@ -1,10 +1,10 @@
 import { createParamDecorator, type ExecutionContext, SetMetadata } from '@nestjs/common';
 import type { Request } from 'express';
 
-export const IS_PUBLIC_KEY = 'scaleon:isPublic';
-export const REQUIRED_PERMISSIONS_KEY = 'scaleon:permissions';
-export const REQUIRED_PLATFORM_PERMISSIONS_KEY = 'scaleon:platformPermissions';
-export const ORGANIZATION_OPTIONAL_KEY = 'scaleon:organizationOptional';
+export const IS_PUBLIC_KEY = 'scaleos:isPublic';
+export const REQUIRED_PERMISSIONS_KEY = 'scaleos:permissions';
+export const REQUIRED_PLATFORM_PERMISSIONS_KEY = 'scaleos:platformPermissions';
+export const ORGANIZATION_OPTIONAL_KEY = 'scaleos:organizationOptional';
 
 export interface AuthUserSummary {
   id: string;
@@ -51,9 +51,13 @@ export interface AuthenticatedRequest extends Request {
 
 export const Public = (): MethodDecorator & ClassDecorator => SetMetadata(IS_PUBLIC_KEY, true);
 
-export const MEMBER_ACCESS_KEY = 'scaleon:memberAccess';
-export const REQUIRED_FEATURES_KEY = 'scaleon:features';
-export const CORE_FEATURE_KEY = 'scaleon:coreFeature';
+export const IGNORE_SESSION_KEY = 'scaleos:ignoreSession';
+/** Public routes authorized only by their own token: the staff session cookie is not read. */
+export const IgnoreSession = (): MethodDecorator & ClassDecorator => SetMetadata(IGNORE_SESSION_KEY, true);
+
+export const MEMBER_ACCESS_KEY = 'scaleos:memberAccess';
+export const REQUIRED_FEATURES_KEY = 'scaleos:features';
+export const CORE_FEATURE_KEY = 'scaleos:coreFeature';
 
 /**
  * Any active member of the current workspace may call this route (no specific permission).

@@ -1,5 +1,5 @@
 /*
- * ScaleOn OS design tokens: light, 3D-style system for the Freelancer and Agency panels.
+ * ScaleOs design tokens: light, 3D-style system for the Freelancer and Agency panels.
  * Raw tokens are prefixed with --s- so Tailwind CSS 4 can map them to its
  * --color-* / --font-* / --shadow-* namespaces via @theme inline (apps/web/src/app/globals.css).
  *

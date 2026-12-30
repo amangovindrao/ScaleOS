@@ -1,6 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AiSessionMode, DatabaseClient, Prisma } from '@scaleon/database';
-import { ConflictError, ForbiddenError, NotFoundError } from '@scaleon/shared';
+import type { AiSessionMode, DatabaseClient, Prisma } from '@scaleos/database';
+import { AppError, ConflictError, ForbiddenError, NotFoundError } from '@scaleos/shared';
+import { FEATURES, LIMITS } from '@scaleos/types';
+import { FeatureService } from '../features/feature.service';
+import { nextSequence } from '../finance/tax-store';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { DB_CLIENT } from '../database/database.service';
 import { AuditService } from '../audit/audit.service';
@@ -15,6 +18,18 @@ import {
   detectLanguage,
   matchIntent,
 } from './ai-logic';
+
+/** A tool stays off while the module it reads from is switched off. */
+const TOOL_FEATURES: Record<string, string> = {
+  finance_overview: FEATURES.financeInvoicing,
+  outstanding_invoices: FEATURES.financeInvoicing,
+  revenue_forecast: FEATURES.financeInvoicing,
+  expense_summary: FEATURES.financeExpenses,
+  sales_pipeline: FEATURES.crmBasic,
+  client_summary: FEATURES.crmBasic,
+  project_status: FEATURES.deliveryProjects,
+  team_summary: FEATURES.hrFullSuite,
+};
 
 interface AskInput {
   content: string;
@@ -36,7 +51,21 @@ export class AssistantService {
     @Inject(DB_CLIENT) private readonly db: DatabaseClient,
     private readonly analytics: AnalyticsService,
     private readonly audit: AuditService,
+    private readonly features: FeatureService,
   ) {}
+
+  /** Counts one request per calendar month (UTC). The counter survives deleted sessions. */
+  private async meter(auth: AuthContext) {
+    await withFinanceTenant(this.db, auth, async (tx, orgId) => {
+      const used = await nextSequence(tx, orgId, 'ai_usage', new Date().toISOString().slice(0, 7));
+      await this.features.assertWithinLimit(orgId, LIMITS.aiRequestsMonthly, used - 1);
+    });
+  }
+
+  async askMetered(auth: AuthContext, input: AskInput): Promise<AssistantAnswer> {
+    await this.meter(auth);
+    return this.ask(auth, input);
+  }
 
   listTools() {
     return AI_TOOLS;
@@ -145,6 +174,22 @@ export class AssistantService {
       };
     }
     const authorization = authorizeTool(intent.toolName, auth.permissions);
+    const feature = TOOL_FEATURES[intent.toolName];
+    if (
+      authorization.allowed &&
+      feature &&
+      auth.organizationId &&
+      !(await this.features.resolve(auth.organizationId, feature)).enabled
+    ) {
+      return {
+        answer: 'That part of ScaleOs is not available in this workspace.',
+        provider: 'rule-based',
+        language,
+        tool: intent.toolName,
+        toolStatus: 'denied',
+        toolResult: null,
+      };
+    }
     if (!authorization.allowed || !authorization.tool) {
       return {
         answer: 'You do not have permission to access that information.',
@@ -170,7 +215,7 @@ export class AssistantService {
       };
     } catch (error) {
       return {
-        answer: `I could not run that query: ${error instanceof Error ? error.message : 'unknown error'}`,
+        answer: `I could not run that query: ${error instanceof AppError ? error.message : 'please try again'}`,
         provider: 'rule-based',
         language,
         tool: intent.toolName,
@@ -189,6 +234,7 @@ export class AssistantService {
       if (found.status !== 'active') throw new ConflictError('AI session has ended');
       return found;
     });
+    await this.meter(auth);
     const language = detectLanguage(input.content);
     const startedAt = Date.now();
     const intent = matchIntent(input.content);
@@ -343,6 +389,7 @@ export class AssistantService {
     try {
       const response = await fetch(url, {
         method: 'POST',
+        signal: AbortSignal.timeout(20_000),
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           model,
@@ -350,7 +397,7 @@ export class AssistantService {
             {
               role: 'system',
               content:
-                'You are the ScaleOn OS assistant. Answer the question using ONLY the provided tool result data. Be concise and quote numbers exactly.',
+                'You are the ScaleOs assistant. Answer the question using ONLY the provided tool result data. Be concise and quote numbers exactly.',
             },
             { role: 'user', content: `Question: ${question}\nTool: ${toolName}\nResult: ${JSON.stringify(result)}` },
           ],

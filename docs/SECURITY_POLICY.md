@@ -1,6 +1,6 @@
 # Security Policy & Threat Model
 
-Baseline for ScaleOn OS, aligned with OWASP ASVS 4.0 Level 2 and OWASP Top 10 (2021). This policy applies to every module and to the AI assistant.
+Baseline for ScaleOs, aligned with OWASP ASVS 4.0 Level 2 and OWASP Top 10 (2021). This policy applies to every module and to the AI assistant.
 
 ## 1. Security principles
 

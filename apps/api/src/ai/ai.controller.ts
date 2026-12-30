@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AssistantService } from './assistant.service';
-import { FEATURES } from '@scaleon/types';
+import { FEATURES } from '@scaleos/types';
 
 const periodSchema = z.object({
   preset: z.enum(['today', '7d', '30d', 'month', 'quarter', 'year', 'custom']).optional(),
@@ -49,7 +49,7 @@ export class AiController {
     @CurrentAuth() auth: AuthContext,
     @Body(new ZodValidationPipe(askSchema)) body: z.infer<typeof askSchema>,
   ) {
-    return this.assistant.ask(auth, body);
+    return this.assistant.askMetered(auth, body);
   }
 
   @Get('sessions')

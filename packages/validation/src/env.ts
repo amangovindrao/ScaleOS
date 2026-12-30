@@ -18,9 +18,9 @@ export const apiEnvSchema = z.object({
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   API_HOST: z.string().min(1).default('0.0.0.0'),
   DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, 'Must be a PostgreSQL connection URL'),
-  /** Login for tenant requests (member of scaleon_rw only). Falls back to DATABASE_URL in development. */
+  /** Login for tenant requests (member of scaleos_rw only). Falls back to DATABASE_URL in development. */
   DATABASE_URL_APP: optionalString(z.string().regex(/^postgres(ql)?:\/\//, 'Must be a PostgreSQL connection URL')),
-  /** Login for the few cross-tenant paths (member of scaleon_rw and scaleon_rls_bypass). */
+  /** Login for the few cross-tenant paths (member of scaleos_rw and scaleos_rls_bypass). */
   DATABASE_URL_PLATFORM: optionalString(
     z.string().regex(/^postgres(ql)?:\/\//, 'Must be a PostgreSQL connection URL'),
   ),
@@ -30,7 +30,7 @@ export const apiEnvSchema = z.object({
   TRUST_PROXY: booleanString.default(false),
   RATE_LIMIT_TTL_MS: z.coerce.number().int().min(1000).max(3_600_000).default(60_000),
   RATE_LIMIT_LIMIT: z.coerce.number().int().min(1).max(100_000).default(300),
-  PLATFORM_PRODUCT_NAME: z.string().min(1).max(120).default('ScaleOn OS'),
+  PLATFORM_PRODUCT_NAME: z.string().min(1).max(120).default('ScaleOs'),
   PLATFORM_SUPPORT_EMAIL: z.string().min(3).max(254).default('support@example.com'),
   DEFAULT_LOCALE: z.string().min(2).max(35).default('en-IN'),
   DEFAULT_TIMEZONE: z.string().min(1).max(64).default('Asia/Kolkata'),
@@ -43,7 +43,7 @@ export const apiEnvSchema = z.object({
     .regex(/^https?:\/\//, 'Must be an HTTP(S) URL')
     .default('http://localhost:3000'),
   AUTH_SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(168),
-  AUTH_SESSION_COOKIE_NAME: z.string().min(1).max(64).default('scaleon_session'),
+  AUTH_SESSION_COOKIE_NAME: z.string().min(1).max(64).default('scaleos_session'),
   AUTH_COOKIE_SECURE: booleanString.default(false),
   AUTH_COOKIE_DOMAIN: optionalString(z.string().min(1)),
   AUTH_LOGIN_MAX_ATTEMPTS: z.coerce.number().int().min(3).max(20).default(5),
@@ -82,7 +82,7 @@ export const webEnvSchema = z.object({
     .string()
     .regex(/^https?:\/\//, 'Must be an HTTP(S) URL')
     .default('http://localhost:3001'),
-  NEXT_PUBLIC_APP_NAME: z.string().min(1).max(120).default('ScaleOn OS'),
+  NEXT_PUBLIC_APP_NAME: z.string().min(1).max(120).default('ScaleOs'),
   NEXT_PUBLIC_API_BASE_URL: z.string().min(1).default('/api/v1'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
 });

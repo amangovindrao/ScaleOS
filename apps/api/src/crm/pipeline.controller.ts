@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { PipelineService } from './pipeline.service';
-import { FEATURES } from '@scaleon/types';
+import { FEATURES } from '@scaleos/types';
 
 const stageSchema = z.object({
   name: z.string().trim().min(1).max(120),

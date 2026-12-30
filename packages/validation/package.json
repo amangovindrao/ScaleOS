@@ -1,5 +1,5 @@
 {
-  "name": "@scaleon/validation",
+  "name": "@scaleos/validation",
   "version": "0.1.0",
   "private": true,
   "description": "Shared zod schemas for environment configuration and API input validation",

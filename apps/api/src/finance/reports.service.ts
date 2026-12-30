@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Prisma } from '@scaleon/database';
-import type { DatabaseClient } from '@scaleon/database';
-import { ConflictError, NotFoundError, ValidationError } from '@scaleon/shared';
+import type { Prisma } from '@scaleos/database';
+import type { DatabaseClient } from '@scaleos/database';
+import { ConflictError, NotFoundError, ValidationError } from '@scaleos/shared';
 import { AuditService } from '../audit/audit.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { DB_CLIENT } from '../database/database.service';
@@ -198,6 +198,7 @@ export class FinanceReportsService {
         expensesYearAgg,
         expensesMonthAgg,
         payablesAgg,
+        refundedMonthAgg,
       ] = await Promise.all([
         tx.financeInvoice.findMany({
           where: { organizationId: orgId, status: { in: ['issued', 'partially_paid', 'overdue'] } },
@@ -222,7 +223,7 @@ export class FinanceReportsService {
         tx.financePayment.aggregate({
           where: {
             organizationId: orgId,
-            status: { in: ['recorded', 'pending_verification'] },
+            status: { in: ['recorded', 'pending_verification', 'partially_refunded', 'refunded'] },
             paymentDate: { gte: yearStart },
           },
           _sum: { amount: true },
@@ -230,7 +231,7 @@ export class FinanceReportsService {
         tx.financePayment.aggregate({
           where: {
             organizationId: orgId,
-            status: { in: ['recorded', 'pending_verification'] },
+            status: { in: ['recorded', 'pending_verification', 'partially_refunded', 'refunded'] },
             paymentDate: { gte: monthStart },
           },
           _sum: { amount: true },
@@ -266,6 +267,10 @@ export class FinanceReportsService {
           },
           _sum: { balanceDue: true },
         }),
+        tx.financeRefund.aggregate({
+          where: { organizationId: orgId, status: 'processed', processedAt: { gte: monthStart } },
+          _sum: { amount: true },
+        }),
       ]);
 
       const sumCents = (value: { toString(): string } | null | undefined) =>
@@ -284,7 +289,8 @@ export class FinanceReportsService {
       const invoicedYear = sumCents(invoicedYearAgg._sum.total);
       const invoicedMonth = sumCents(invoicedMonthAgg._sum.total);
       const collectedYear = sumCents(collectedYearAgg._sum.amount);
-      const collectedMonth = sumCents(collectedMonthAgg._sum.amount);
+      // Collections are gross; refunds are subtracted once, here and in netYear.
+      const collectedMonth = sumCents(collectedMonthAgg._sum.amount) - sumCents(refundedMonthAgg._sum.amount);
       const refundedYear = sumCents(refundedYearAgg._sum.amount);
       const expensesYear = sumCents(expensesYearAgg._sum.amount);
       const expensesMonth = sumCents(expensesMonthAgg._sum.amount);
@@ -367,10 +373,12 @@ export class FinanceReportsService {
             AND "issue_date" < ${endDate}::date
           GROUP BY 1`,
         tx.$queryRaw<{ month: number; amount: Numeric }[]>`
-          SELECT EXTRACT(MONTH FROM "payment_date")::int AS month, SUM("amount") AS amount
+          SELECT EXTRACT(MONTH FROM "payment_date")::int AS month,
+                 SUM("amount" - COALESCE((SELECT SUM(r."amount") FROM "finance_refunds" r
+                   WHERE r."payment_id" = "finance_payments"."id" AND r."status" = 'processed'), 0)) AS amount
           FROM "finance_payments"
           WHERE "organization_id" = ${orgId}::uuid
-            AND "status" IN ('recorded', 'pending_verification')
+            AND "status" IN ('recorded', 'pending_verification', 'partially_refunded')
             AND "payment_date" >= ${startDate}::date
             AND "payment_date" < ${endDate}::date
           GROUP BY 1`,
@@ -427,7 +435,8 @@ export class FinanceReportsService {
           orderBy: { issueDate: 'asc' },
         }),
         tx.financePayment.findMany({
-          where: { organizationId: orgId, clientId, status: { in: ['recorded', 'pending_verification'] } },
+          where: { organizationId: orgId, clientId, status: { in: ['recorded', 'pending_verification', 'partially_refunded'] } },
+          include: { refunds: { where: { status: 'processed' }, select: { amount: true } } },
           orderBy: { paymentDate: 'asc' },
         }),
         tx.financeCreditNote.findMany({
@@ -435,7 +444,11 @@ export class FinanceReportsService {
           orderBy: { issueDate: 'asc' },
         }),
       ]);
-      type Entry = { date: Date; type: 'invoice' | 'payment' | 'credit_note'; reference: string; debit: string; credit: string };
+      const tds = await tx.paymentTds.findMany({
+        where: { organizationId: orgId, paymentId: { in: payments.map((p) => p.id) } },
+      });
+      const receipts = new Map(payments.map((p) => [p.id, p.receiptNumber]));
+      type Entry = { date: Date; type: 'invoice' | 'payment' | 'tds' | 'credit_note'; reference: string; debit: string; credit: string };
       const entries: Entry[] = [
         ...invoices.map((invoice) => ({
           date: invoice.issueDate,
@@ -449,7 +462,14 @@ export class FinanceReportsService {
           type: 'payment' as const,
           reference: payment.receiptNumber,
           debit: '0.00',
-          credit: formatCents(toCents(payment.amount)),
+          credit: formatCents(payment.refunds.reduce((net, r) => net - toCents(r.amount), toCents(payment.amount))),
+        })),
+        ...tds.map((row) => ({
+          date: row.deductedOn,
+          type: 'tds' as const,
+          reference: `TDS ${row.sectionCode} (${receipts.get(row.paymentId) ?? ''})`,
+          debit: '0.00',
+          credit: formatCents(toCents(row.amount)),
         })),
         ...creditNotes.map((note) => ({
           date: note.issueDate,

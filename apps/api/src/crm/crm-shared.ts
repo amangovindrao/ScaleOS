@@ -1,6 +1,6 @@
-import type { Prisma } from '@scaleon/database';
-import { withTenant, type DatabaseClient, type TenantTransaction } from '@scaleon/database';
-import { ForbiddenError, NotFoundError } from '@scaleon/shared';
+import type { Prisma } from '@scaleos/database';
+import { withTenant, type DatabaseClient, type TenantTransaction } from '@scaleos/database';
+import { ForbiddenError, NotFoundError } from '@scaleos/shared';
 import type { AuditService } from '../audit/audit.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 

@@ -1,4 +1,4 @@
-import type { PermissionScope } from '@scaleon/types';
+import type { PermissionScope } from '@scaleos/types';
 import { PERMISSION_BY_KEY } from './catalog';
 
 export interface PermissionAssignment {

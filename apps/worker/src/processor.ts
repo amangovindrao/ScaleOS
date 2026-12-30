@@ -1,5 +1,5 @@
 import { UnrecoverableError } from 'bullmq';
-import { isRetryableError } from '@scaleon/shared';
+import { isRetryableError } from '@scaleos/shared';
 
 export interface JobContext {
   queueName: string;

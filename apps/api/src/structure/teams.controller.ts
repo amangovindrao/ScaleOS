@@ -4,7 +4,7 @@ import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { CurrentAuth, CurrentMeta, RequirePermissions, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { StructureService } from './structure.service';
-import { FEATURES } from '@scaleon/types';
+import { FEATURES } from '@scaleos/types';
 
 const listTeamsSchema = z.object({
   q: z.string().trim().max(120).optional(),

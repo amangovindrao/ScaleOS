@@ -1,36 +1,36 @@
 # System Architecture
 
-Status: Baseline architecture for ScaleOn OS. Related decisions: `docs/DECISIONS/ADR-001` … `ADR-013`.
+Status: Baseline architecture for ScaleOs. Related decisions: `docs/DECISIONS/ADR-001` … `ADR-013`.
 
 ## 1. Context (C4 Level 1)
 
 ```mermaid
 C4Context
-    title ScaleOn OS — System Context
+    title ScaleOs — System Context
     Person(internalUser, "Agency user", "Owner, manager, employee, HR, finance")
     Person(clientUser, "External collaborator", "Client or contractor with scoped access")
-    Person(platformAdmin, "ScaleOn platform staff", "Super admin / support")
-    System(scaleon, "ScaleOn OS", "Multi-tenant agency operating system: CRM, delivery, marketing, HR, finance, analytics, AI")
+    Person(platformAdmin, "ScaleOs platform staff", "Super admin / support")
+    System(scaleos, "ScaleOs", "Multi-tenant agency operating system: CRM, delivery, marketing, HR, finance, analytics, AI")
     System_Ext(email, "Email provider (SMTP/API)", "Transactional and marketing email")
     System_Ext(oauth, "OAuth providers", "Google / Microsoft sign-in (optional)")
     System_Ext(extApis, "Third-party services", "Calendar, payment gateways, messaging, ad platforms")
     System_Ext(aiRuntime, "AI model runtime", "Self-hosted LLM, STT and TTS servers")
-    Rel(internalUser, scaleon, "Uses via web or voice")
-    Rel(clientUser, scaleon, "Uses via client portal")
-    Rel(platformAdmin, scaleon, "Administers tenants")
-    Rel(scaleon, email, "Sends email")
-    Rel(scaleon, oauth, "Verifies identity (optional)")
-    Rel(scaleon, extApis, "Integrates via connectors")
-    Rel(scaleon, aiRuntime, "Streams prompts, audio")
+    Rel(internalUser, scaleos, "Uses via web or voice")
+    Rel(clientUser, scaleos, "Uses via client portal")
+    Rel(platformAdmin, scaleos, "Administers tenants")
+    Rel(scaleos, email, "Sends email")
+    Rel(scaleos, oauth, "Verifies identity (optional)")
+    Rel(scaleos, extApis, "Integrates via connectors")
+    Rel(scaleos, aiRuntime, "Streams prompts, audio")
 ```
 
-Trust boundaries: browser ↔ ScaleOn edge (TLS, session cookie); ScaleOn API ↔ AI runtime (internal network, no tenant secrets in prompts beyond authorised data); ScaleOn ↔ external SaaS (outbound, per-organization credentials stored as secret references).
+Trust boundaries: browser ↔ ScaleOs edge (TLS, session cookie); ScaleOs API ↔ AI runtime (internal network, no tenant secrets in prompts beyond authorised data); ScaleOs ↔ external SaaS (outbound, per-organization credentials stored as secret references).
 
 ## 2. Containers (C4 Level 2)
 
 ```mermaid
 C4Container
-    title ScaleOn OS — Container View
+    title ScaleOs — Container View
     Person(user, "User", "Browser / mic")
     Container(web, "Web app", "Next.js 16, React 19, Tailwind 4", "UI, design system, auth pages, voice client")
     Container(api, "API service", "NestJS 12 (REST, /api/v1)", "Auth, tenancy, RBAC, domain modules, AI orchestrator endpoints")

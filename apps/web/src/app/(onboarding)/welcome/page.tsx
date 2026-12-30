@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Alert, Button, Input, cn } from '@scaleon/ui';
+import { Alert, Button, Input, cn } from '@scaleos/ui';
 import { Icon, type IconName } from '@/components/icons';
 import { useSession } from '@/components/SessionProvider';
 import { Field, selectClass } from '@/components/ui';
@@ -219,7 +219,7 @@ export default function WelcomePage() {
             <StepHeading
               step={1}
               total={2}
-              title={`Hi ${firstName}. How will you use ScaleOn?`}
+              title={`Hi ${firstName}. How will you use ScaleOs?`}
               intro="This sets up the right menu for you. You can change it later in Settings."
             />
             <fieldset className="mt-8" aria-describedby={choiceError ? 'choice-error' : undefined}>

@@ -13,9 +13,13 @@ const ALLOWLIST: Record<string, { calls: number; reason: string }> = {
     reason: 'Resolve the signed-in user’s memberships before a workspace is known',
   },
   'auth/auth.service.ts': {
-    calls: 14,
+    calls: 15,
     reason:
-      'Register, login, sessions, password reset, workspace switch (user-level, not workspace-level)',
+      'Register, login, lockout check, sessions, password reset, workspace switch (user-level, not workspace-level)',
+  },
+  'auth/mfa-security.service.ts': {
+    calls: 1,
+    reason: 'Audit MFA and passkey changes, which belong to the user and have no workspace',
   },
   'audit/audit.service.ts': {
     calls: 1,
@@ -45,6 +49,10 @@ const ALLOWLIST: Record<string, { calls: number; reason: string }> = {
   'finance/gateways.service.ts': {
     calls: 1,
     reason: 'Payment webhook: resolve the workspace from the connection id in the URL',
+  },
+  'console/console-db.ts': {
+    calls: 1,
+    reason: 'Owner Console: separate process and login, limited by column grants to account and usage data',
   },
   'hr/recruitment.service.ts': {
     calls: 1,

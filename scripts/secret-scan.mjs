@@ -10,7 +10,7 @@ import path from 'node:path';
 
 const candidates = [
   process.env.GITLEAKS_BIN,
-  process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'scaleon-tools', 'gitleaks', 'gitleaks.exe') : undefined,
+  process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'scaleos-tools', 'gitleaks', 'gitleaks.exe') : undefined,
   'gitleaks',
 ].filter(Boolean);
 

@@ -1,6 +1,6 @@
-import type { Prisma, TenantTransaction } from '@scaleon/database';
-import type { withTenant } from '@scaleon/database';
-import { ForbiddenError, NotFoundError } from '@scaleon/shared';
+import type { Prisma, TenantTransaction } from '@scaleos/database';
+import type { withTenant } from '@scaleos/database';
+import { ForbiddenError, NotFoundError } from '@scaleos/shared';
 import type { AuthContext } from '../auth/auth.types';
 import {
   auditResource,

@@ -1,5 +1,5 @@
-# ScaleOn OS worker image — build from the repository root:
-#   docker build -f infrastructure/docker/worker.Dockerfile -t scaleon/worker .
+# ScaleOs worker image — build from the repository root:
+#   docker build -f infrastructure/docker/worker.Dockerfile -t scaleos/worker .
 FROM node:24-alpine AS base
 RUN corepack enable && corepack prepare pnpm@10.33.2 --activate
 WORKDIR /app
@@ -16,12 +16,13 @@ COPY database/package.json database/
 COPY apps/api/package.json apps/api/
 COPY apps/worker/package.json apps/worker/
 COPY apps/web/package.json apps/web/
+COPY apps/console/package.json apps/console/
 RUN pnpm install --frozen-lockfile --ignore-scripts
 
 FROM deps AS build
 COPY . .
-RUN pnpm --filter @scaleon/worker... build
-RUN pnpm --filter @scaleon/worker --prod deploy /pruned
+RUN pnpm --filter @scaleos/worker... build
+RUN pnpm --filter @scaleos/worker --prod deploy /pruned
 
 FROM base AS runtime
 ENV NODE_ENV=production

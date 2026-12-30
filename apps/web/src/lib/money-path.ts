@@ -1,14 +1,52 @@
-import { daysFrom, plural } from './format';
-import type { SampleWorld } from './sample-data';
+import { isOpenInvoice } from './flow';
+import type { InvoiceRow, ProposalRow } from './flow-types';
+import { daysFrom, parseDay, plural } from './format';
+import { comparePaise, roundDiv, sumPaise, toPaise } from './money';
 
 export type StageId = 'proposed' | 'signed' | 'invoiced' | 'paid';
+
+export type PathProposal = Pick<
+  ProposalRow,
+  | 'id'
+  | 'title'
+  | 'status'
+  | 'clientId'
+  | 'client'
+  | 'currency'
+  | 'total'
+  | 'sentAt'
+  | 'acceptedAt'
+  | 'createdAt'
+>;
+export type PathInvoice = Pick<
+  InvoiceRow,
+  | 'id'
+  | 'invoiceNumber'
+  | 'status'
+  | 'clientId'
+  | 'proposalId'
+  | 'currency'
+  | 'dueDate'
+  | 'amountPaid'
+  | 'balanceDue'
+  | 'paidAt'
+>;
+
+/** `null` means the user can't read that kind of record. */
+export interface MoneyPathInput {
+  currency: string;
+  proposals: readonly PathProposal[] | null;
+  invoices: readonly PathInvoice[] | null;
+  clientNames?: ReadonlyMap<string, string>;
+}
 
 export interface StageItem {
   id: string;
   title: string;
-  clientId: string;
+  href: string;
   clientName: string;
-  amount: number;
+  /** Integer paise. */
+  amount: bigint;
   /** Plain-words state, e.g. "Sent 3 days ago" or "3 days late". */
   detail: string;
   tone: 'neutral' | 'due' | 'overdue' | 'paid';
@@ -19,158 +57,253 @@ export interface Stage {
   label: string;
   /** One line that tells a first-time user what the block means. */
   meaning: string;
-  amount: number;
+  amount: bigint;
   items: StageItem[];
+  /** False when the user can't read the records behind this stage. */
+  available: boolean;
 }
 
 const PAID_WINDOW_DAYS = 30;
 
 function ago(days: number, verb: string): string {
-  if (days === 0) return `${verb} today`;
+  if (days <= 0) return `${verb} today`;
   if (days === 1) return `${verb} yesterday`;
   return `${verb} ${days} days ago`;
 }
 
-/** Groups sample records into the four money path stages, newest first within each. */
-export function moneyPathStages(world: SampleWorld, now: Date): Stage[] {
-  const names = new Map(world.clients.map((client) => [client.id, client.name]));
-  const nameOf = (id: string) => names.get(id) ?? 'Unknown client';
+const daysSince = (value: string, now: Date) => -daysFrom(new Date(value), now);
+const newestFirst = (a: string, b: string) => b.localeCompare(a);
 
-  const proposed: StageItem[] = world.proposals
-    .filter((proposal) => proposal.status === 'sent')
-    .sort((a, b) => b.sentOn.localeCompare(a.sentOn))
-    .map((proposal) => {
-      const days = -daysFrom(new Date(proposal.sentOn), now);
+export function isOverdue(invoice: Pick<PathInvoice, 'status' | 'dueDate'>, now: Date): boolean {
+  return (
+    isOpenInvoice(invoice.status) &&
+    (invoice.status === 'overdue' || daysFrom(parseDay(invoice.dueDate), now) < 0)
+  );
+}
+
+/** The status to show: an open invoice past its due date reads as overdue. */
+export function invoiceDisplayStatus(
+  invoice: Pick<PathInvoice, 'status' | 'dueDate'>,
+  now: Date,
+): string {
+  return isOverdue(invoice, now) ? 'overdue' : invoice.status;
+}
+
+const WAITING = ['sent', 'viewed'];
+const DEAD = ['cancelled', 'void'];
+
+function relevant(input: MoneyPathInput) {
+  const proposals = (input.proposals ?? []).filter(
+    (p) => WAITING.includes(p.status) || p.status === 'accepted',
+  );
+  const invoices = (input.invoices ?? []).filter(
+    (i) => isOpenInvoice(i.status) || i.status === 'paid',
+  );
+  return { proposals, invoices };
+}
+
+/** How many live records use another currency and so stay out of the totals. */
+export function otherCurrencyCount(input: MoneyPathInput): number {
+  const { proposals, invoices } = relevant(input);
+  return [...proposals, ...invoices].filter((record) => record.currency !== input.currency).length;
+}
+
+/** Groups proposals and invoices into the four money path stages. */
+export function moneyPathStages(input: MoneyPathInput, now: Date): Stage[] {
+  const names = new Map(input.clientNames);
+  for (const proposal of input.proposals ?? []) names.set(proposal.clientId, proposal.client.name);
+  const live = relevant(input);
+  const proposals = live.proposals.filter((p) => p.currency === input.currency);
+  const invoices = live.invoices.filter((i) => i.currency === input.currency);
+  const billed = new Set(
+    (input.invoices ?? []).filter((i) => !DEAD.includes(i.status)).map((i) => i.proposalId),
+  );
+
+  const fromProposal = (p: PathProposal) => ({
+    id: p.id,
+    title: p.title,
+    href: `/proposals/${p.id}`,
+    clientName: p.client.name,
+    amount: toPaise(p.total),
+  });
+  const fromInvoice = (i: PathInvoice) => ({
+    id: i.id,
+    title: i.invoiceNumber,
+    href: `/money/${i.id}`,
+    clientName: (i.clientId && names.get(i.clientId)) || 'A client',
+  });
+
+  const sentOn = (p: PathProposal) => p.sentAt ?? p.createdAt;
+  const signedOn = (p: PathProposal) => p.acceptedAt ?? sentOn(p);
+
+  const proposed = proposals
+    .filter((p) => WAITING.includes(p.status))
+    .sort((a, b) => newestFirst(sentOn(a), sentOn(b)))
+    .map<StageItem>((p) => {
+      const days = daysSince(sentOn(p), now);
       return {
-        id: proposal.id,
-        title: proposal.title,
-        clientId: proposal.clientId,
-        clientName: nameOf(proposal.clientId),
-        amount: proposal.amount,
+        ...fromProposal(p),
         detail: days > 7 ? `No answer for ${days} days` : ago(days, 'Sent'),
         tone: days > 7 ? 'due' : 'neutral',
       };
     });
 
-  const signed: StageItem[] = world.proposals
-    .filter((proposal) => proposal.status === 'signed')
-    .sort((a, b) => (b.signedOn ?? '').localeCompare(a.signedOn ?? ''))
-    .map((proposal) => ({
-      id: proposal.id,
-      title: proposal.title,
-      clientId: proposal.clientId,
-      clientName: nameOf(proposal.clientId),
-      amount: proposal.amount,
-      detail: `${ago(-daysFrom(new Date(proposal.signedOn ?? proposal.sentOn), now), 'Signed')}, not invoiced yet`,
+  const signed = proposals
+    .filter((p) => p.status === 'accepted' && !billed.has(p.id))
+    .sort((a, b) => newestFirst(signedOn(a), signedOn(b)))
+    .map<StageItem>((p) => ({
+      ...fromProposal(p),
+      detail: `${ago(daysSince(signedOn(p), now), 'Signed')}${input.invoices ? ', not invoiced yet' : ''}`,
       tone: 'neutral',
     }));
 
-  const invoiced: StageItem[] = world.invoices
-    .filter((invoice) => invoice.status === 'due' || invoice.status === 'overdue')
-    .sort((a, b) => a.dueOn.localeCompare(b.dueOn))
-    .map((invoice) => {
-      const days = daysFrom(new Date(invoice.dueOn), now);
-      const late = days < 0;
+  const invoiced = invoices
+    .filter((i) => isOpenInvoice(i.status))
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .map<StageItem>((i) => {
+      const days = daysFrom(parseDay(i.dueDate), now);
+      const late = isOverdue(i, now);
       return {
-        id: invoice.id,
-        title: invoice.number,
-        clientId: invoice.clientId,
-        clientName: nameOf(invoice.clientId),
-        amount: invoice.amount,
-        detail: late
-          ? `${plural(-days, 'day')} late`
-          : days === 0
-            ? 'Due today'
-            : `Due in ${plural(days, 'day')}`,
+        ...fromInvoice(i),
+        amount: toPaise(i.balanceDue),
+        detail:
+          days < 0
+            ? `${plural(-days, 'day')} late`
+            : late
+              ? 'Overdue'
+              : days === 0
+                ? 'Due today'
+                : `Due in ${plural(days, 'day')}`,
         tone: late ? 'overdue' : 'due',
       };
     });
 
-  const paid: StageItem[] = world.invoices
-    .filter((invoice) => invoice.status === 'paid' && invoice.paidOn)
-    .filter((invoice) => -daysFrom(new Date(invoice.paidOn!), now) <= PAID_WINDOW_DAYS)
-    .sort((a, b) => (b.paidOn ?? '').localeCompare(a.paidOn ?? ''))
-    .map((invoice) => ({
-      id: invoice.id,
-      title: invoice.number,
-      clientId: invoice.clientId,
-      clientName: nameOf(invoice.clientId),
-      amount: invoice.amount,
-      detail: ago(-daysFrom(new Date(invoice.paidOn!), now), 'Paid'),
+  const paid = invoices
+    .filter((i): i is PathInvoice & { paidAt: string } => i.status === 'paid' && Boolean(i.paidAt))
+    .filter((i) => daysSince(i.paidAt, now) <= PAID_WINDOW_DAYS)
+    .sort((a, b) => newestFirst(a.paidAt, b.paidAt))
+    .map<StageItem>((i) => ({
+      ...fromInvoice(i),
+      amount: toPaise(i.amountPaid),
+      detail: ago(daysSince(i.paidAt, now), 'Paid'),
       tone: 'paid',
     }));
 
-  const total = (items: StageItem[]) => items.reduce((sum, item) => sum + item.amount, 0);
+  const stage = (
+    id: StageId,
+    label: string,
+    meaning: string,
+    items: StageItem[],
+    source: unknown,
+  ): Stage => ({
+    id,
+    label,
+    meaning: source ? meaning : 'Not available to you',
+    amount: sumPaise(items.map((item) => item.amount)),
+    items,
+    available: Boolean(source),
+  });
   return [
-    {
-      id: 'proposed',
-      label: 'Proposed',
-      meaning: 'Waiting for a yes',
-      amount: total(proposed),
-      items: proposed,
-    },
-    {
-      id: 'signed',
-      label: 'Signed',
-      meaning: 'Agreed, not billed yet',
-      amount: total(signed),
-      items: signed,
-    },
-    {
-      id: 'invoiced',
-      label: 'Invoiced',
-      meaning: 'Waiting to be paid',
-      amount: total(invoiced),
-      items: invoiced,
-    },
-    {
-      id: 'paid',
-      label: 'Paid',
-      meaning: `Last ${PAID_WINDOW_DAYS} days`,
-      amount: total(paid),
-      items: paid,
-    },
+    stage('proposed', 'Proposed', 'Waiting for a yes', proposed, input.proposals),
+    stage(
+      'signed',
+      'Signed',
+      input.invoices ? 'Agreed, not billed yet' : 'Agreed work',
+      signed,
+      input.proposals,
+    ),
+    stage('invoiced', 'Invoiced', 'Waiting to be paid', invoiced, input.invoices),
+    stage('paid', 'Paid', `Last ${PAID_WINDOW_DAYS} days`, paid, input.invoices),
   ];
+}
+
+/** Money received on invoices settled in the last seven days. */
+export function paidInLastWeek(input: MoneyPathInput, now: Date): bigint {
+  return sumPaise(
+    (input.invoices ?? [])
+      .filter(
+        (i) =>
+          i.currency === input.currency &&
+          i.status === 'paid' &&
+          i.paidAt &&
+          daysSince(i.paidAt, now) < 7,
+      )
+      .map((i) => i.amountPaid),
+  );
 }
 
 /**
  * Block heights in px, linear to the largest amount so height honestly shows size.
  * Any non-zero amount gets at least `min` so it stays visible and clickable; zero stays flat.
  */
-export function blockHeights(amounts: number[], max: number, min: number): number[] {
-  const largest = Math.max(0, ...amounts.map((amount) => (Number.isFinite(amount) ? amount : 0)));
+export function blockHeights(amounts: bigint[], max: number, min: number): number[] {
+  const largest = amounts.reduce((top, amount) => (amount > top ? amount : top), 0n);
   return amounts.map((amount) => {
-    if (!Number.isFinite(amount) || amount <= 0 || largest === 0) return 0;
-    return Math.max(min, Math.round((amount / largest) * max));
+    if (amount <= 0n || largest === 0n) return 0;
+    return Math.max(min, Number(roundDiv(amount * BigInt(max), largest)));
   });
 }
 
 export interface AttentionItem {
   id: string;
-  clientId: string;
+  href: string;
   text: string;
   tone: 'overdue' | 'due';
 }
 
 /** Short, plain-words to-do list for the Today screen. Most urgent first. */
-export function needsAttention(world: SampleWorld, now: Date): AttentionItem[] {
-  const stages = moneyPathStages(world, now);
-  const late = stages[2]!.items
+export function needsAttention(stages: readonly Stage[]): AttentionItem[] {
+  const items = (id: StageId) => stages.find((stage) => stage.id === id)?.items ?? [];
+  const late = items('invoiced')
     .filter((item) => item.tone === 'overdue')
-    .sort((a, b) => b.amount - a.amount)
+    .sort((a, b) => comparePaise(b.amount, a.amount))
     .map<AttentionItem>((item) => ({
       id: `late-${item.id}`,
-      clientId: item.clientId,
-      text: `${item.clientName} is ${item.detail} paying ${item.title}`,
+      href: item.href,
+      text: `${item.clientName} is ${item.detail.toLowerCase()} paying ${item.title}`,
       tone: 'overdue',
     }));
-  const waiting = stages[0]!.items
+  const waiting = items('proposed')
     .filter((item) => item.tone === 'due')
     .map<AttentionItem>((item) => ({
       id: `wait-${item.id}`,
-      clientId: item.clientId,
+      href: item.href,
       text: `${item.clientName} hasn’t answered “${item.title}”. A short follow-up helps.`,
       tone: 'due',
     }));
   return [...late, ...waiting];
+}
+
+export interface ClientMoney {
+  owed: bigint;
+  overdue: bigint;
+  paidLast12Months: bigint;
+}
+
+export function clientMoney(
+  invoices: readonly PathInvoice[],
+  clientId: string,
+  currency: string,
+  now: Date,
+): ClientMoney {
+  const money: ClientMoney = { owed: 0n, overdue: 0n, paidLast12Months: 0n };
+  for (const invoice of invoices) {
+    if (invoice.clientId !== clientId || invoice.currency !== currency) continue;
+    if (isOpenInvoice(invoice.status)) {
+      const due = toPaise(invoice.balanceDue);
+      money.owed += due;
+      if (isOverdue(invoice, now)) money.overdue += due;
+    }
+    if (invoice.status === 'paid' && invoice.paidAt && daysSince(invoice.paidAt, now) <= 365) {
+      money.paidLast12Months += toPaise(invoice.amountPaid);
+    }
+  }
+  return money;
+}
+
+/** The status a client's money is in, for list badges: overdue beats due. */
+export function clientMoneyStatus(money: ClientMoney): 'overdue' | 'due' | null {
+  if (money.overdue > 0n) return 'overdue';
+  if (money.owed > 0n) return 'due';
+  return null;
 }

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { CurrentAuth, CurrentMeta, RequirePermissions, type AuthContext, type RequestMeta, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AttendanceLeaveService } from './attendance-leave.service';
-import { FEATURES } from '@scaleon/types';
+import { FEATURES } from '@scaleos/types';
 
 const pageQuery = {
   page: z.coerce.number().int().min(1).default(1),

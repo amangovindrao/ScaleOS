@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { CurrentAuth, RequirePermissions, type AuthContext, RequireFeature } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AnalyticsService } from './analytics.service';
-import { FEATURES } from '@scaleon/types';
+import { FEATURES } from '@scaleos/types';
 
 const periodSchema = z.object({
   preset: z.enum(['today', '7d', '30d', 'month', 'quarter', 'year', 'custom']).optional(),

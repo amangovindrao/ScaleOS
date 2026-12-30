@@ -1,5 +1,5 @@
-import type { Prisma } from '@scaleon/database';
-import type { TenantTransaction } from '@scaleon/database';
+import type { Prisma } from '@scaleos/database';
+import type { TenantTransaction } from '@scaleos/database';
 import { normalizeDomain, normalizeEmail, normalizePhone } from './crm-shared';
 
 export interface DuplicateProbe {

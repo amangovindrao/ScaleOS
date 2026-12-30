@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 56" fill="none">
+  <defs>
+    <linearGradient id="scaleos-logo-bg" x1="6" y1="4" x2="46" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3b63f6" />
+      <stop offset="100%" stop-color="#2244c2" />
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="48" height="48" rx="13" fill="url(#scaleos-logo-bg)" />
+  <rect x="4.6" y="4.6" width="46.8" height="46.8" rx="12.4" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1.2" />
+  <path
+    d="M19 21.8C19 18.0445 22.0445 15 25.8 15H36.6C37.9255 15 39 16.0745 39 17.4C39 18.7255 37.9255 19.8 36.6 19.8H25.8C24.6954 19.8 23.8 20.6954 23.8 21.8C23.8 22.9046 24.6954 23.8 25.8 23.8H29.8C34.4392 23.8 38.2 27.5608 38.2 32.2C38.2 36.8392 34.4392 40.6 29.8 40.6H19C17.6745 40.6 16.6 39.5255 16.6 38.2C16.6 36.8745 17.6745 35.8 19 35.8H29.8C31.7882 35.8 33.4 34.1882 33.4 32.2C33.4 30.2118 31.7882 28.6 29.8 28.6H25.8C22.0445 28.6 19 25.5555 19 21.8Z"
+    fill="#ffffff"
+  />
+  <text
+    x="64"
+    y="37"
+    font-family="'Bricolage Grotesque', 'Figtree', ui-sans-serif, system-ui, -apple-system, sans-serif"
+    font-size="28"
+    font-weight="700"
+    letter-spacing="-0.03em"
+    fill="#17213a"
+  >Scale<tspan fill="#2f55e6">Os</tspan></text>
+</svg>

@@ -1,0 +1,95 @@
+// Multi-factor authentication and passkeys. User-level identity tables (no organization_id, no RLS).
+// Foreign keys to users and sessions live in the migration SQL only
+// (20261229000600_mfa_passkeys), so identity.prisma stays untouched.
+
+/// One authenticator-app (TOTP) enrolment per user. Active only once enabledAt is set.
+model UserMfa {
+  userId              String    @id @map("user_id") @db.Uuid
+  /// AES-256-GCM ciphertext from CredentialCryptoService.
+  secretEncrypted     String    @map("secret_encrypted")
+  /// Session that proved the password and may confirm this pending enrolment.
+  enrollmentSessionId String?   @map("enrollment_session_id") @db.Uuid
+  enrollmentExpiresAt DateTime? @map("enrollment_expires_at") @db.Timestamptz(6)
+  enabledAt           DateTime? @map("enabled_at") @db.Timestamptz(6)
+  /// Last accepted TOTP time step; the same or an earlier step is never accepted again.
+  lastUsedStep        BigInt?   @map("last_used_step")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("user_mfa")
+}
+
+model UserMfaRecoveryCode {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash") @db.Char(64)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([userId, codeHash])
+  @@map("user_mfa_recovery_codes")
+}
+
+/// Issued after a correct password; exchanged for a session with a second factor.
+model MfaLoginChallenge {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  tokenHash         String    @unique @map("token_hash") @db.Char(64)
+  /// Fingerprint of the stored password hash: a password reset or change voids the challenge.
+  credentialBinding String    @map("credential_binding") @db.Char(64)
+  attempts          Int       @default(0)
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(6)
+  consumedAt        DateTime? @map("consumed_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("mfa_login_challenges")
+}
+
+/// Per-user failure counters shared by every challenge and API instance.
+model UserAuthLockout {
+  userId         String    @map("user_id") @db.Uuid
+  /// 'mfa' (second-factor codes) or 'reauth' (password confirmation inside a session).
+  scope          String    @db.VarChar(20)
+  failedAttempts Int       @default(0) @map("failed_attempts")
+  lockoutCount   Int       @default(0) @map("lockout_count")
+  lastFailedAt   DateTime? @map("last_failed_at") @db.Timestamptz(6)
+  lockedUntil    DateTime? @map("locked_until") @db.Timestamptz(6)
+
+  @@id([userId, scope])
+  @@map("user_auth_lockouts")
+}
+
+model UserPasskey {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  /// base64url WebAuthn credential id.
+  credentialId String    @unique @map("credential_id")
+  publicKey    Bytes     @map("public_key")
+  counter      BigInt    @default(0)
+  transports   String[]  @default([])
+  deviceType   String?   @map("device_type") @db.VarChar(20)
+  backedUp     Boolean   @default(false) @map("backed_up")
+  name         String    @db.VarChar(80)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("user_passkeys")
+}
+
+/// Single-use WebAuthn challenge. Deleted when consumed. Login challenges have no user.
+model WebauthnChallenge {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  purpose   String   @db.VarChar(20)
+  challenge String   @db.VarChar(200)
+  userId    String?  @map("user_id") @db.Uuid
+  sessionId String?  @map("session_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([expiresAt])
+  @@index([userId])
+  @@map("webauthn_challenges")
+}

@@ -10,9 +10,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  DATABASE_URL: postgresql://scaleon:scaleon@localhost:5432/scaleon_os_test
-  SHADOW_DATABASE_URL: postgresql://scaleon:scaleon@localhost:5432/scaleon_os_shadow
-  TEST_DATABASE_URL: postgresql://scaleon:scaleon@localhost:5432/scaleon_os_test
+  DATABASE_URL: postgresql://scaleos:scaleos@localhost:5432/scaleos_test
+  SHADOW_DATABASE_URL: postgresql://scaleos:scaleos@localhost:5432/scaleos_shadow
+  TEST_DATABASE_URL: postgresql://scaleos:scaleos@localhost:5432/scaleos_test
   REDIS_URL: redis://localhost:6379
   NEXT_TELEMETRY_DISABLED: '1'
 
@@ -25,13 +25,13 @@ jobs:
       postgres:
         image: postgres:18-alpine
         env:
-          POSTGRES_USER: scaleon
-          POSTGRES_PASSWORD: scaleon
-          POSTGRES_DB: scaleon_os_test
+          POSTGRES_USER: scaleos
+          POSTGRES_PASSWORD: scaleos
+          POSTGRES_DB: scaleos_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U scaleon -d scaleon_os_test"
+          --health-cmd "pg_isready -U scaleos -d scaleos_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -57,7 +57,7 @@ jobs:
       - run: pnpm db:generate
       - name: Create shadow database
         run: |
-          PGPASSWORD=scaleon psql -h localhost -U scaleon -d scaleon_os_test -c 'CREATE DATABASE scaleon_os_shadow;'
+          PGPASSWORD=scaleos psql -h localhost -U scaleos -d scaleos_test -c 'CREATE DATABASE scaleos_shadow;'
       - run: pnpm db:migrate:deploy
       - run: pnpm db:seed
       - run: pnpm format:check

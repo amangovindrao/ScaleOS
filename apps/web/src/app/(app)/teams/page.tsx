@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Alert, Badge, Button, Card } from '@scaleon/ui';
+import { Alert, Badge, Button, Card } from '@scaleos/ui';
 import { api, describeError } from '@/lib/api';
 import type { DepartmentView, MemberView, Paginated, TeamView } from '@/lib/types';
 import { useSession } from '@/components/SessionProvider';
@@ -98,7 +98,15 @@ export default function TeamsPage() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ name: '', description: '', objectives: '', departmentId: departmentFilter, leadUserId: '', status: 'active', visibility: 'organization' });
+    setForm({
+      name: '',
+      description: '',
+      objectives: '',
+      departmentId: departmentFilter,
+      leadUserId: '',
+      status: 'active',
+      visibility: 'organization',
+    });
     setSaveError(null);
     setEditorOpen(true);
   };
@@ -182,7 +190,10 @@ export default function TeamsPage() {
     setMembersBusy(true);
     setMembersError(null);
     try {
-      await api(`/teams/${membersTarget.id}/members`, { method: 'PUT', body: { userIds: [...teamMemberIds] } });
+      await api(`/teams/${membersTarget.id}/members`, {
+        method: 'PUT',
+        body: { userIds: [...teamMemberIds] },
+      });
       setNotice(`Updated members for ${membersTarget.name}.`);
       setMembersOpen(false);
       await load();
@@ -262,29 +273,45 @@ export default function TeamsPage() {
                   <tr key={team.id}>
                     <td className="py-3 pr-4">
                       <p className="font-medium text-text">{team.name}</p>
-                      {team.objectives ? <p className="line-clamp-1 text-xs text-text-muted">{team.objectives}</p> : null}
+                      {team.objectives ? (
+                        <p className="line-clamp-1 text-xs text-text-muted">{team.objectives}</p>
+                      ) : null}
                     </td>
                     <td className="py-3 pr-4">{team.departmentName ?? '—'}</td>
                     <td className="py-3 pr-4">{team.leadName ?? '—'}</td>
                     <td className="py-3 pr-4 tabular-nums">{team.memberCount}</td>
                     <td className="py-3 pr-4 capitalize">{team.visibility}</td>
                     <td className="py-3 pr-4">
-                      <Badge variant={team.status === 'active' ? 'success' : 'neutral'}>{team.status}</Badge>
+                      <Badge variant={team.status === 'active' ? 'success' : 'neutral'}>
+                        {team.status}
+                      </Badge>
                     </td>
                     <td className="py-3 text-right">
                       <div className="inline-flex flex-wrap justify-end gap-2">
                         {canUpdate ? (
                           <>
-                            <button type="button" onClick={() => void openMembers(team)} className="h-9 rounded-md border border-border-strong px-3 text-sm hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-focus-ring">
+                            <button
+                              type="button"
+                              onClick={() => void openMembers(team)}
+                              className="h-9 rounded-md border border-border-strong px-3 text-sm hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-focus-ring"
+                            >
                               Members
                             </button>
-                            <button type="button" onClick={() => openEdit(team)} className="h-9 rounded-md border border-border-strong px-3 text-sm hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-focus-ring">
+                            <button
+                              type="button"
+                              onClick={() => openEdit(team)}
+                              className="h-9 rounded-md border border-border-strong px-3 text-sm hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-focus-ring"
+                            >
                               Edit
                             </button>
                           </>
                         ) : null}
                         {canDelete ? (
-                          <button type="button" onClick={() => setArchiving(team)} className="h-9 rounded-md px-3 text-sm text-danger hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-focus-ring">
+                          <button
+                            type="button"
+                            onClick={() => setArchiving(team)}
+                            className="h-9 rounded-md px-3 text-sm text-danger hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-focus-ring"
+                          >
                             Archive
                           </button>
                         ) : null}
@@ -313,7 +340,13 @@ export default function TeamsPage() {
           </>
         }
       >
-        <form id="team-form" onSubmit={(event) => { void save(event); }} className="space-y-4">
+        <form
+          id="team-form"
+          onSubmit={(event) => {
+            void save(event);
+          }}
+          className="space-y-4"
+        >
           {saveError ? <Alert variant="danger">{saveError}</Alert> : null}
           <Field label="Name">
             <input
@@ -328,7 +361,13 @@ export default function TeamsPage() {
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Department">
-              <select className={selectClass} value={form.departmentId} onChange={(event) => setForm((prev) => ({ ...prev, departmentId: event.target.value }))}>
+              <select
+                className={selectClass}
+                value={form.departmentId}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, departmentId: event.target.value }))
+                }
+              >
                 <option value="">No department</option>
                 {departments.map((dept) => (
                   <option key={dept.id} value={dept.id}>
@@ -338,7 +377,13 @@ export default function TeamsPage() {
               </select>
             </Field>
             <Field label="Team lead">
-              <select className={selectClass} value={form.leadUserId} onChange={(event) => setForm((prev) => ({ ...prev, leadUserId: event.target.value }))}>
+              <select
+                className={selectClass}
+                value={form.leadUserId}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, leadUserId: event.target.value }))
+                }
+              >
                 <option value="">No lead</option>
                 {members.map((member) => (
                   <option key={member.userId} value={member.userId}>
@@ -348,14 +393,24 @@ export default function TeamsPage() {
               </select>
             </Field>
             <Field label="Status">
-              <select className={selectClass} value={form.status} onChange={(event) => setForm((prev) => ({ ...prev, status: event.target.value }))}>
+              <select
+                className={selectClass}
+                value={form.status}
+                onChange={(event) => setForm((prev) => ({ ...prev, status: event.target.value }))}
+              >
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
                 <option value="archived">Archived</option>
               </select>
             </Field>
             <Field label="Visibility">
-              <select className={selectClass} value={form.visibility} onChange={(event) => setForm((prev) => ({ ...prev, visibility: event.target.value }))}>
+              <select
+                className={selectClass}
+                value={form.visibility}
+                onChange={(event) =>
+                  setForm((prev) => ({ ...prev, visibility: event.target.value }))
+                }
+              >
                 <option value="organization">Whole organization</option>
                 <option value="department">Department only</option>
                 <option value="private">Team only</option>
@@ -363,10 +418,23 @@ export default function TeamsPage() {
             </Field>
           </div>
           <Field label="Description (optional)">
-            <textarea className={textareaClass} maxLength={2000} value={form.description} onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))} />
+            <textarea
+              className={textareaClass}
+              maxLength={2000}
+              value={form.description}
+              onChange={(event) =>
+                setForm((prev) => ({ ...prev, description: event.target.value }))
+              }
+            />
           </Field>
           <Field label="Objectives (optional)">
-            <textarea className={textareaClass} maxLength={4000} value={form.objectives} onChange={(event) => setForm((prev) => ({ ...prev, objectives: event.target.value }))} placeholder="Ship 20 ad creatives per month with a 48-hour turnaround." />
+            <textarea
+              className={textareaClass}
+              maxLength={4000}
+              value={form.objectives}
+              onChange={(event) => setForm((prev) => ({ ...prev, objectives: event.target.value }))}
+              placeholder="Ship 20 ad creatives per month with a 48-hour turnaround."
+            />
           </Field>
         </form>
       </Modal>
@@ -388,12 +456,22 @@ export default function TeamsPage() {
       >
         {membersError ? <Alert variant="danger">{membersError}</Alert> : null}
         {members.length === 0 ? (
-          <p className="text-sm text-text-muted">No active organization members are available to assign. Invite members first.</p>
+          <p className="text-sm text-text-muted">
+            No active organization members are available to assign. Invite members first.
+          </p>
         ) : (
           <div className="max-h-72 space-y-1 overflow-y-auto rounded-md border border-border p-2">
             {members.map((member) => (
-              <label key={member.userId} className="flex min-h-10 cursor-pointer items-center gap-3 rounded px-2 text-sm hover:bg-surface-subtle">
-                <input type="checkbox" className="h-4 w-4" checked={teamMemberIds.has(member.userId)} onChange={() => toggleMember(member.userId)} />
+              <label
+                key={member.userId}
+                className="flex min-h-10 cursor-pointer items-center gap-3 rounded px-2 text-sm hover:bg-surface-subtle"
+              >
+                <input
+                  type="checkbox"
+                  className="h-4 w-4"
+                  checked={teamMemberIds.has(member.userId)}
+                  onChange={() => toggleMember(member.userId)}
+                />
                 <span className="flex-1">
                   {fullName(member.firstName, member.lastName, member.email)}
                   <span className="block text-xs text-text-muted">{member.email}</span>
@@ -407,7 +485,11 @@ export default function TeamsPage() {
       <ConfirmDialog
         open={Boolean(archiving)}
         title="Archive team"
-        message={archiving ? `Archive ${archiving.name}? Team memberships for this team will be removed.` : ''}
+        message={
+          archiving
+            ? `Archive ${archiving.name}? Team memberships for this team will be removed.`
+            : ''
+        }
         confirmLabel="Archive team"
         busy={archiveBusy}
         onConfirm={() => void confirmArchive()}

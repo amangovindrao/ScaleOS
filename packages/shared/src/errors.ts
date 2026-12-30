@@ -1,4 +1,4 @@
-import type { ApiErrorCode, ApiErrorDetail, ApiErrorEnvelope } from '@scaleon/types';
+import type { ApiErrorCode, ApiErrorDetail, ApiErrorEnvelope } from '@scaleos/types';
 
 export interface AppErrorOptions {
   details?: ApiErrorDetail[] | null;

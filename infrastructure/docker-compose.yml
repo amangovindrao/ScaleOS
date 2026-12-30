@@ -1,29 +1,29 @@
 services:
   postgres:
     image: postgres:18-alpine
-    container_name: scaleon-postgres
+    container_name: scaleos-postgres
     environment:
-      POSTGRES_USER: scaleon
-      POSTGRES_PASSWORD: scaleon_dev_password
-      POSTGRES_DB: scaleon_os
+      POSTGRES_USER: scaleos
+      POSTGRES_PASSWORD: scaleos_dev_password
+      POSTGRES_DB: scaleos
     ports:
       - '5432:5432'
     volumes:
-      - scaleon_postgres_data:/var/lib/postgresql/data
+      - scaleos_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U scaleon -d scaleon_os']
+      test: ['CMD-SHELL', 'pg_isready -U scaleos -d scaleos']
       interval: 5s
       timeout: 5s
       retries: 10
 
   valkey:
     image: valkey/valkey:8-alpine
-    container_name: scaleon-valkey
+    container_name: scaleos-valkey
     command: ['valkey-server', '--appendonly', 'yes']
     ports:
       - '6379:6379'
     volumes:
-      - scaleon_valkey_data:/data
+      - scaleos_valkey_data:/data
     healthcheck:
       test: ['CMD', 'valkey-cli', 'ping']
       interval: 5s
@@ -31,5 +31,5 @@ services:
       retries: 10
 
 volumes:
-  scaleon_postgres_data:
-  scaleon_valkey_data:
+  scaleos_postgres_data:
+  scaleos_valkey_data:

@@ -2,10 +2,20 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { buildAccountLinks, buildNav, buildNewActions, type NavContext } from '@/lib/navigation';
+import { fetchAll, optional } from '@/lib/flow';
+import type { Client, InvoiceRow, ProjectRow, ProposalRow } from '@/lib/flow-types';
+import {
+  buildAccountLinks,
+  buildNav,
+  buildNewActions,
+  buildSearchPages,
+  type NavContext,
+} from '@/lib/navigation';
 import { homePathForMode } from '@/lib/panel';
-import type { SearchItem } from '@/lib/search';
-import { useSampleClients } from '@/lib/sample-store';
+import { recordSearchItems, type SearchItem } from '@/lib/search';
+import { useResource } from '@/lib/use-resource';
+import { useAccess } from './flow/access';
+import { BradLauncher } from './brad/BradLauncher';
 import { Icon } from './icons';
 import { useSession } from './SessionProvider';
 import { WorkspaceProvider, useWorkspace } from './WorkspaceProvider';
@@ -36,15 +46,21 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const needsLogin = !loading && !me;
   const needsWorkspace = !loading && Boolean(me) && !me?.activeOrganizationId;
+  const internOnly =
+    Boolean(me?.roleKeys.includes('intern')) &&
+    !me?.roleKeys.includes('org_owner') &&
+    !me?.roleKeys.includes('agency_admin');
 
   useEffect(() => {
     if (needsLogin) router.replace(`/login?next=${encodeURIComponent(pathname || '/')}`);
     else if (needsWorkspace) router.replace('/welcome');
-  }, [needsLogin, needsWorkspace, pathname, router]);
+    else if (internOnly) router.replace('/intern/home');
+  }, [needsLogin, needsWorkspace, internOnly, pathname, router]);
 
   if (loading) return <FullScreenLoading label="Loading your workspace…" />;
   if (!me) return null;
   if (needsWorkspace) return <FullScreenLoading label="Setting up…" />;
+  if (internOnly) return <FullScreenLoading label="Opening intern panel…" />;
 
   return (
     <WorkspaceProvider>
@@ -53,21 +69,32 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-function useSearchSources(ctx: NavContext): SearchItem[] {
+/** Pages and actions come from the menu; records are fetched each time search opens. */
+function useSearchSources(ctx: NavContext, open: boolean) {
   const workspace = useWorkspace();
-  const clients = useSampleClients();
-  const canSeeClients = ctx.can('crm.companies.read');
-  return useMemo(() => {
-    const pages: SearchItem[] = [
-      ...buildNav(workspace.mode, ctx).flatMap((group) => group.items),
-      ...buildAccountLinks(workspace.mode, ctx),
-    ].map((item) => ({
+  const { sees } = useAccess();
+  const records = useResource(open ? 'search' : null, async (signal) => {
+    const recent = { signal, maxPages: 1 };
+    const [clients, proposals, projects, invoices] = await Promise.all([
+      optional(sees('clients'), () => fetchAll<Client>('/clients', {}, { signal })),
+      optional(sees('proposals'), () => fetchAll<ProposalRow>('/proposals', {}, recent)),
+      optional(sees('projects'), () => fetchAll<ProjectRow>('/projects', {}, recent)),
+      optional(sees('invoices'), () => fetchAll<InvoiceRow>('/finance/invoices', {}, recent)),
+    ]);
+    return recordSearchItems({
+      clients: clients ?? [],
+      proposals: proposals ?? [],
+      projects: projects ?? [],
+      invoices: invoices ?? [],
+    });
+  });
+  const items = useMemo(() => {
+    const pages: SearchItem[] = buildSearchPages(workspace.mode, ctx).map((item) => ({
       id: `page-${item.id}`,
       label: item.label,
       group: 'Pages',
       href: item.href,
       keywords: item.keywords,
-      disabled: item.soon,
     }));
     const create: SearchItem[] = buildNewActions(workspace.mode, ctx).map((action) => ({
       id: `new-${action.id}`,
@@ -76,24 +103,15 @@ function useSearchSources(ctx: NavContext): SearchItem[] {
       href: action.href,
       hint: action.description,
       keywords: [action.label],
-      disabled: action.soon,
     }));
-    const clientItems: SearchItem[] = canSeeClients
-      ? clients.map((client) => ({
-          id: `client-${client.id}`,
-          label: client.name,
-          group: 'Clients',
-          href: `/clients/${client.id}`,
-          hint: client.contacts[0]?.name,
-          keywords: [
-            client.city,
-            client.industry,
-            ...client.contacts.map((contact) => contact.name),
-          ],
-        }))
-      : [];
-    return [...pages, ...clientItems, ...create];
-  }, [workspace.mode, ctx, clients, canSeeClients]);
+    return [...pages, ...(records.data ?? []), ...create];
+  }, [workspace.mode, ctx, records.data]);
+  const status = records.error
+    ? 'We couldn’t load your records. Pages are still searchable.'
+    : records.loading
+      ? 'Loading your records…'
+      : null;
+  return { items, status };
 }
 
 function PanelShell({ children }: { children: ReactNode }) {
@@ -111,7 +129,7 @@ function PanelShell({ children }: { children: ReactNode }) {
   const groups = useMemo(() => buildNav(workspace.mode, ctx), [workspace.mode, ctx]);
   const accountLinks = useMemo(() => buildAccountLinks(workspace.mode, ctx), [workspace.mode, ctx]);
   const actions = useMemo(() => buildNewActions(workspace.mode, ctx), [workspace.mode, ctx]);
-  const searchSources = useSearchSources(ctx);
+  const searchSources = useSearchSources(ctx, searchOpen);
   const ready = workspace.status === 'ready';
   const home = homePathForMode(workspace.mode);
 
@@ -265,9 +283,11 @@ function PanelShell({ children }: { children: ReactNode }) {
         <SearchDialog
           open={searchOpen}
           onClose={() => setSearchOpen(false)}
-          items={searchSources}
+          items={searchSources.items}
+          status={searchSources.status}
         />
       ) : null}
+      {ready ? <BradLauncher /> : null}
     </div>
   );
 }

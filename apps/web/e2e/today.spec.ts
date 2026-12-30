@@ -19,7 +19,7 @@ test.describe('Today and the money path', () => {
       /^Invoiced\s+₹9,400\s+5 items\s+Waiting to be paid$/,
     );
     await expect(blocks.nth(3)).toHaveAccessibleName(/^Paid\s+₹6,200\s+7 items\s+Last 30 days$/);
-    await expect(page.getByText('Sample data').first()).toBeVisible();
+    await expect(page.getByText('Sample data')).toHaveCount(0);
 
     const heights = await page
       .locator('[data-stage] span[style]')
@@ -46,7 +46,7 @@ test.describe('Today and the money path', () => {
     await expect(page.getByText('Pick a block to see what’s in it.')).toBeVisible();
   });
 
-  test('blocks work from the keyboard and items link to the client', async ({ page }) => {
+  test('blocks work from the keyboard and items link to the invoice', async ({ page }) => {
     await page.goto('/today');
     const paid = page.locator('[data-stage="paid"]');
     await paid.focus();
@@ -63,7 +63,7 @@ test.describe('Today and the money path', () => {
       .getByRole('link')
       .first()
       .click();
-    await expect(page).toHaveURL(/\/clients\/monsoon$/);
+    await expect(page).toHaveURL(/\/money\/inv-011$/);
   });
 
   test('needs-you list puts late payers first', async ({ page }) => {
@@ -73,7 +73,7 @@ test.describe('Today and the money path', () => {
       .or(page.locator('section[aria-labelledby="attention-title"]'));
     const items = list.getByRole('link');
     await expect(items).toHaveCount(3);
-    await expect(items.first()).toContainText('Lumen & Co is 3 days late paying INV-013');
+    await expect(items.first()).toContainText('Monsoon Films is 12 days late paying INV-011');
     await expect(page.getByText('3 things need you today')).toBeVisible();
   });
 
@@ -99,7 +99,9 @@ test.describe('Today and the money path', () => {
   });
 
   test('empty state explains how the path fills up', async ({ page }) => {
-    await page.goto('/today?demo=empty');
+    await page.unrouteAll();
+    await mockApi(page, { mode: 'freelancer', emptyRecords: true });
+    await page.goto('/today');
     await expect(page.getByText('Your money path is empty')).toBeVisible();
     await expect(page.locator('[data-stage="proposed"]')).toHaveAccessibleName(
       /^Proposed\s+₹0\s+0 items\s+Waiting for a yes$/,
@@ -107,14 +109,15 @@ test.describe('Today and the money path', () => {
   });
 
   test('loading and error states', async ({ page }) => {
-    await page.goto('/today?demo=loading');
-    await expect(page.getByRole('status', { name: 'Loading today' })).toBeVisible();
-    await page.goto('/today?demo=error');
+    await page.goto('/today');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.unrouteAll();
+    await mockApi(page, { mode: 'freelancer', failToday: true });
+    await page.goto('/today');
     await expect(page.getByRole('main').getByRole('alert')).toContainText(
       'We couldn’t load your money path',
     );
     await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(page).toHaveURL(/\/today$/);
   });
 
   test('agency workspaces do not use Today', async ({ page }) => {

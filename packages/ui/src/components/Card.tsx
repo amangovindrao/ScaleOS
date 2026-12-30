@@ -35,7 +35,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-lg border border-border bg-surface',
+        'card-3d rounded-xl border border-border bg-surface',
         ELEVATION_CLASSES[elevation],
         className,
       )}

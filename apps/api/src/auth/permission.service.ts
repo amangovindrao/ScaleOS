@@ -1,10 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import type { TenantTransaction } from '@scaleon/database';
+import type { TenantTransaction } from '@scaleos/database';
 
 export interface OrganizationAccess {
   roleKeys: string[];
   permissions: string[];
 }
+
+const COLLABORATOR_PERMISSIONS: ReadonlySet<string> = new Set([
+  'portal.access',
+  'delivery.projects.read',
+  'delivery.tasks.read',
+  'delivery.milestones.read',
+  'delivery.deliverables.read',
+]);
 
 @Injectable()
 export class PermissionService {
@@ -88,6 +96,14 @@ export class PermissionService {
           permissions.add(rolePermission.permission.key);
         }
       }
+    }
+    // This role is meant for outside collaborators, but the API cannot yet limit it to one
+    // client. Until it can, keep only reads of projects the person is a member of.
+    if (roleKeys.has('client_collaborator') && !roleKeys.has('org_owner')) {
+      return {
+        roleKeys: [...roleKeys],
+        permissions: [...permissions].filter((key) => COLLABORATOR_PERMISSIONS.has(key)),
+      };
     }
     return { roleKeys: [...roleKeys], permissions: [...permissions] };
   }

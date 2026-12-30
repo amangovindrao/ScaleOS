@@ -102,6 +102,13 @@ function recordsToSheet(records: string[][]): ParsedSheet {
 // worksheet. No external dependencies.
 // ---------------------------------------------------------------------------
 
+/** Total decompressed bytes one workbook may produce (zip bomb guard). */
+export const MAX_XLSX_INFLATED_BYTES = 40 * 1024 * 1024;
+const MAX_XLSX_ENTRIES = 2000;
+/** Excel's own column limit (XFD). */
+const MAX_XLSX_COLUMNS = 16_384;
+const MAX_XLSX_CELLS = 2_000_000;
+
 interface ZipEntry {
   name: string;
   compression: number;
@@ -121,6 +128,9 @@ function readZipEntries(buffer: Buffer): ZipEntry[] {
     throw new Error('Invalid XLSX file: zip directory not found');
   }
   const entryCount = buffer.readUInt16LE(eocd + 10);
+  if (entryCount > MAX_XLSX_ENTRIES) {
+    throw new Error('Invalid XLSX file: too many zip entries');
+  }
   let offset = buffer.readUInt32LE(eocd + 16);
   const entries: ZipEntry[] = [];
   for (let i = 0; i < entryCount; i += 1) {
@@ -140,7 +150,9 @@ function readZipEntries(buffer: Buffer): ZipEntry[] {
   return entries;
 }
 
-function readZipFile(buffer: Buffer, entry: ZipEntry): Buffer {
+function readZipFile(buffer: Buffer, entry: ZipEntry, budget: number): Buffer {
+  const tooLarge = () => new Error('XLSX file is too large when decompressed');
+  if (budget <= 0) throw tooLarge();
   const offset = entry.localHeaderOffset;
   if (buffer.readUInt32LE(offset) !== 0x04034b50) {
     throw new Error('Invalid XLSX file: corrupt local header');
@@ -150,10 +162,16 @@ function readZipFile(buffer: Buffer, entry: ZipEntry): Buffer {
   const start = offset + 30 + nameLength + extraLength;
   const data = buffer.subarray(start, start + entry.compressedSize);
   if (entry.compression === 0) {
+    if (data.length > budget) throw tooLarge();
     return Buffer.from(data);
   }
   if (entry.compression === 8) {
-    return inflateRawSync(data);
+    try {
+      return inflateRawSync(data, { maxOutputLength: budget });
+    } catch (error) {
+      if ((error as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE') throw tooLarge();
+      throw error;
+    }
   }
   throw new Error('Unsupported XLSX compression method');
 }
@@ -194,6 +212,7 @@ function columnIndexFromRef(ref: string): number {
 
 function parseSheetXml(xml: string, sharedStrings: string[]): string[][] {
   const rows: string[][] = [];
+  let totalCells = 0;
   for (const rowMatch of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
     const cells: string[] = [];
     const rowXml = rowMatch[1] ?? '';
@@ -203,6 +222,7 @@ function parseSheetXml(xml: string, sharedStrings: string[]): string[][] {
       const inner = cellMatch[2] ?? '';
       const refMatch = /\br="([A-Z]+\d+)"/i.exec(attrs);
       const columnIndex = refMatch ? columnIndexFromRef(refMatch[1] ?? '') : autoIndex;
+      if (columnIndex >= MAX_XLSX_COLUMNS) throw new Error('Invalid XLSX file: column out of range');
       autoIndex = columnIndex + 1;
       const typeMatch = /\bt="([^"]+)"/.exec(attrs);
       const type = typeMatch?.[1] ?? 'n';
@@ -226,6 +246,8 @@ function parseSheetXml(xml: string, sharedStrings: string[]): string[][] {
       }
       cells[columnIndex] = value.trim();
     }
+    totalCells += cells.length;
+    if (totalCells > MAX_XLSX_CELLS) throw new Error('XLSX file has too many cells');
     for (let i = 0; i < cells.length; i += 1) {
       if (cells[i] === undefined) cells[i] = '';
     }
@@ -242,9 +264,13 @@ export function parseXlsx(buffer: Buffer): ParsedSheet {
   }
   const entries = readZipEntries(buffer);
   const byName = new Map(entries.map((entry) => [entry.name, entry]));
+  let budget = MAX_XLSX_INFLATED_BYTES;
   const readText = (name: string): string | undefined => {
     const entry = byName.get(name);
-    return entry ? readZipFile(buffer, entry).toString('utf8') : undefined;
+    if (!entry) return undefined;
+    const data = readZipFile(buffer, entry, budget);
+    budget -= data.length;
+    return data.toString('utf8');
   };
 
   const sharedStrings = parseSharedStrings(readText('xl/sharedStrings.xml'));

@@ -2,7 +2,7 @@
 
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Alert, Badge, Button, Card, Input } from '@scaleon/ui';
+import { Alert, Badge, Button, Card, Input } from '@scaleos/ui';
 import { api, buildQuery, describeError } from '@/lib/api';
 import type { DepartmentView, InvitationView, MemberView, Paginated, RoleView } from '@/lib/types';
 import { useSession } from '@/components/SessionProvider';
@@ -24,16 +24,20 @@ import {
 type Tab = 'members' | 'invitations';
 
 function statusBadge(status: string) {
-  if (status === 'active' || status === 'accepted') return <Badge variant="success">{status}</Badge>;
+  if (status === 'active' || status === 'accepted')
+    return <Badge variant="success">{status}</Badge>;
   if (status === 'suspended') return <Badge variant="danger">{status}</Badge>;
-  if (status === 'invited' || status === 'pending') return <Badge variant="warning">{status}</Badge>;
+  if (status === 'invited' || status === 'pending')
+    return <Badge variant="warning">{status}</Badge>;
   return <Badge>{status}</Badge>;
 }
 
 function MembersView() {
   const searchParams = useSearchParams();
   const { can } = useSession();
-  const [tab, setTab] = useState<Tab>(searchParams.get('tab') === 'invitations' ? 'invitations' : 'members');
+  const [tab, setTab] = useState<Tab>(
+    searchParams.get('tab') === 'invitations' ? 'invitations' : 'members',
+  );
 
   const [members, setMembers] = useState<Paginated<MemberView> | null>(null);
   const [invitations, setInvitations] = useState<Paginated<InvitationView> | null>(null);
@@ -56,7 +60,12 @@ function MembersView() {
   const [inviteDelivery, setInviteDelivery] = useState<string | null>(null);
 
   const [editing, setEditing] = useState<MemberView | null>(null);
-  const [editForm, setEditForm] = useState({ roleId: '', departmentId: '', jobTitle: '', status: 'active' });
+  const [editForm, setEditForm] = useState({
+    roleId: '',
+    departmentId: '',
+    jobTitle: '',
+    status: 'active',
+  });
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<MemberView | null>(null);
@@ -82,7 +91,11 @@ function MembersView() {
     setLoading(true);
     setError(null);
     try {
-      setInvitations(await api<Paginated<InvitationView>>(`/organizations/current/invitations${buildQuery({ page, pageSize: 20 })}`));
+      setInvitations(
+        await api<Paginated<InvitationView>>(
+          `/organizations/current/invitations${buildQuery({ page, pageSize: 20 })}`,
+        ),
+      );
     } catch (err) {
       setError(describeError(err));
     } finally {
@@ -103,7 +116,13 @@ function MembersView() {
       .then((response) => {
         const assignable = response.items.filter((role) => role.isAssignable);
         setRoles(assignable);
-        setInviteRoleId((current) => current || assignable.find((role) => role.key === 'employee')?.id || assignable[0]?.id || '');
+        setInviteRoleId(
+          (current) =>
+            current ||
+            assignable.find((role) => role.key === 'employee')?.id ||
+            assignable[0]?.id ||
+            '',
+        );
       })
       .catch(() => setRoles([]));
   }, [can]);
@@ -131,13 +150,18 @@ function MembersView() {
     setInviteError(null);
     setInviteBusy(true);
     try {
-      const response = await api<{ invitation: InvitationView; emailDelivery: { status: string; message: string }; devInvitationUrl?: string }>(
-        '/organizations/current/invitations',
-        {
-          method: 'POST',
-          body: { email: inviteEmail.trim(), roleId: inviteRoleId, departmentId: inviteDepartmentId || null },
+      const response = await api<{
+        invitation: InvitationView;
+        emailDelivery: { status: string; message: string };
+        devInvitationUrl?: string;
+      }>('/organizations/current/invitations', {
+        method: 'POST',
+        body: {
+          email: inviteEmail.trim(),
+          roleId: inviteRoleId,
+          departmentId: inviteDepartmentId || null,
         },
-      );
+      });
       setInviteDelivery(response.emailDelivery.message);
       setInviteLink(response.devInvitationUrl ?? null);
       setNotice(`Invitation created for ${response.invitation.email}.`);
@@ -190,7 +214,9 @@ function MembersView() {
     setRemoveBusy(true);
     try {
       await api(`/organizations/current/members/${removing.membershipId}`, { method: 'DELETE' });
-      setNotice(`Removed ${fullName(removing.firstName, removing.lastName, removing.email)} from the organization.`);
+      setNotice(
+        `Removed ${fullName(removing.firstName, removing.lastName, removing.email)} from the organization.`,
+      );
       setRemoving(null);
       await loadMembers();
     } catch (err) {
@@ -204,10 +230,10 @@ function MembersView() {
   const resendInvitation = async (invitation: InvitationView) => {
     setError(null);
     try {
-      const response = await api<{ emailDelivery?: { status: string; message: string }; devInvitationUrl?: string }>(
-        `/organizations/current/invitations/${invitation.id}/resend`,
-        { method: 'POST' },
-      );
+      const response = await api<{
+        emailDelivery?: { status: string; message: string };
+        devInvitationUrl?: string;
+      }>(`/organizations/current/invitations/${invitation.id}/resend`, { method: 'POST' });
       setNotice(
         response.devInvitationUrl
           ? `Invitation renewed. Delivery unavailable — share this link: ${response.devInvitationUrl}`
@@ -242,7 +268,11 @@ function MembersView() {
         actions={canInvite ? <Button onClick={openInvite}>Invite member</Button> : undefined}
       />
 
-      <div className="flex gap-1 rounded-lg border border-border bg-surface p-1" role="tablist" aria-label="Members and invitations">
+      <div
+        className="flex gap-1 rounded-lg border border-border bg-surface p-1"
+        role="tablist"
+        aria-label="Members and invitations"
+      >
         {(['members', 'invitations'] as Tab[]).map((value) => (
           <button
             key={value}
@@ -254,7 +284,9 @@ function MembersView() {
               setPage(1);
             }}
             className={`h-9 flex-1 rounded-md px-3 text-sm font-medium capitalize transition-colors focus-visible:outline-2 focus-visible:outline-focus-ring ${
-              tab === value ? 'bg-primary-soft text-primary' : 'text-text-muted hover:bg-surface-subtle'
+              tab === value
+                ? 'bg-primary-soft text-primary'
+                : 'text-text-muted hover:bg-surface-subtle'
             }`}
           >
             {value === 'members' ? 'Members' : 'Invitations'}
@@ -263,7 +295,12 @@ function MembersView() {
       </div>
 
       {notice ? <Alert variant="success">{notice}</Alert> : null}
-      {error ? <ErrorBanner message={error} onRetry={() => void (tab === 'members' ? loadMembers() : loadInvitations())} /> : null}
+      {error ? (
+        <ErrorBanner
+          message={error}
+          onRetry={() => void (tab === 'members' ? loadMembers() : loadInvitations())}
+        />
+      ) : null}
 
       {tab === 'members' ? (
         <Card
@@ -305,8 +342,16 @@ function MembersView() {
           ) : !members || members.items.length === 0 ? (
             <EmptyState
               title={query || statusFilter ? 'No members match these filters' : 'No members yet'}
-              description={query || statusFilter ? 'Try a different search or status filter.' : 'Invite your team to start collaborating in this organization.'}
-              action={canInvite && !query && !statusFilter ? <Button onClick={openInvite}>Invite member</Button> : undefined}
+              description={
+                query || statusFilter
+                  ? 'Try a different search or status filter.'
+                  : 'Invite your team to start collaborating in this organization.'
+              }
+              action={
+                canInvite && !query && !statusFilter ? (
+                  <Button onClick={openInvite}>Invite member</Button>
+                ) : undefined
+              }
             />
           ) : (
             <div className="space-y-4">
@@ -325,22 +370,42 @@ function MembersView() {
                     {members.items.map((member) => (
                       <tr key={member.membershipId}>
                         <td className="py-3 pr-4">
-                          <p className="font-medium text-text">{fullName(member.firstName, member.lastName, member.email)}</p>
+                          <p className="font-medium text-text">
+                            {fullName(member.firstName, member.lastName, member.email)}
+                          </p>
                           <p className="text-xs text-text-muted">{member.email}</p>
-                          {member.jobTitle ? <p className="text-xs text-text-subtle">{member.jobTitle}</p> : null}
+                          {member.jobTitle ? (
+                            <p className="text-xs text-text-subtle">{member.jobTitle}</p>
+                          ) : null}
                         </td>
-                        <td className="py-3 pr-4">{member.roles.length > 0 ? member.roles.map((role) => role.name).join(', ') : '—'}</td>
-                        <td className="py-3 pr-4">{member.departments.length > 0 ? member.departments.map((dept) => dept.name).join(', ') : '—'}</td>
+                        <td className="py-3 pr-4">
+                          {member.roles.length > 0
+                            ? member.roles.map((role) => role.name).join(', ')
+                            : '—'}
+                        </td>
+                        <td className="py-3 pr-4">
+                          {member.departments.length > 0
+                            ? member.departments.map((dept) => dept.name).join(', ')
+                            : '—'}
+                        </td>
                         <td className="py-3 pr-4">{statusBadge(member.status)}</td>
                         <td className="py-3 text-right">
                           <div className="inline-flex gap-2">
                             {canUpdate ? (
-                              <button type="button" onClick={() => openEdit(member)} className="h-9 rounded-md border border-border-strong px-3 text-sm hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-focus-ring">
+                              <button
+                                type="button"
+                                onClick={() => openEdit(member)}
+                                className="h-9 rounded-md border border-border-strong px-3 text-sm hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-focus-ring"
+                              >
                                 Manage
                               </button>
                             ) : null}
                             {canRemove ? (
-                              <button type="button" onClick={() => setRemoving(member)} className="h-9 rounded-md px-3 text-sm text-danger hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-focus-ring">
+                              <button
+                                type="button"
+                                onClick={() => setRemoving(member)}
+                                className="h-9 rounded-md px-3 text-sm text-danger hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-focus-ring"
+                              >
                                 Remove
                               </button>
                             ) : null}
@@ -351,7 +416,12 @@ function MembersView() {
                   </tbody>
                 </table>
               </div>
-              <Pagination page={members.page} pageSize={members.pageSize} total={members.total} onPage={setPage} />
+              <Pagination
+                page={members.page}
+                pageSize={members.pageSize}
+                total={members.total}
+                onPage={setPage}
+              />
             </div>
           )}
         </Card>
@@ -360,7 +430,10 @@ function MembersView() {
           {loading && !invitations ? (
             <TableSkeleton />
           ) : !invitations || invitations.items.length === 0 ? (
-            <EmptyState title="No invitations yet" description="Invite a teammate by email. Invitations expire automatically and can be revoked at any time." />
+            <EmptyState
+              title="No invitations yet"
+              description="Invite a teammate by email. Invitations expire automatically and can be revoked at any time."
+            />
           ) : (
             <div className="space-y-4">
               <div className="overflow-x-auto">
@@ -380,24 +453,36 @@ function MembersView() {
                         <td className="py-3 pr-4 font-medium text-text">{invitation.email}</td>
                         <td className="py-3 pr-4">{invitation.roleName ?? '—'}</td>
                         <td className="py-3 pr-4">{statusBadge(invitation.status)}</td>
-                        <td className="py-3 pr-4 text-text-muted">{formatDate(invitation.expiresAt)}</td>
+                        <td className="py-3 pr-4 text-text-muted">
+                          {formatDate(invitation.expiresAt)}
+                        </td>
                         <td className="py-3 text-right">
                           {invitation.status === 'pending' ? (
                             <div className="inline-flex gap-2">
                               {canInvite ? (
-                                <button type="button" onClick={() => void resendInvitation(invitation)} className="h-9 rounded-md border border-border-strong px-3 text-sm hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-focus-ring">
+                                <button
+                                  type="button"
+                                  onClick={() => void resendInvitation(invitation)}
+                                  className="h-9 rounded-md border border-border-strong px-3 text-sm hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-focus-ring"
+                                >
                                   Resend
                                 </button>
                               ) : null}
                               {canRemove || canInvite ? (
-                                <button type="button" onClick={() => void revokeInvitation(invitation)} className="h-9 rounded-md px-3 text-sm text-danger hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-focus-ring">
+                                <button
+                                  type="button"
+                                  onClick={() => void revokeInvitation(invitation)}
+                                  className="h-9 rounded-md px-3 text-sm text-danger hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-focus-ring"
+                                >
                                   Revoke
                                 </button>
                               ) : null}
                             </div>
                           ) : (
                             <span className="text-xs text-text-subtle">
-                              {invitation.acceptedAt ? `Accepted ${formatDateTime(invitation.acceptedAt)}` : '—'}
+                              {invitation.acceptedAt
+                                ? `Accepted ${formatDateTime(invitation.acceptedAt)}`
+                                : '—'}
                             </span>
                           )}
                         </td>
@@ -406,7 +491,12 @@ function MembersView() {
                   </tbody>
                 </table>
               </div>
-              <Pagination page={invitations.page} pageSize={invitations.pageSize} total={invitations.total} onPage={setPage} />
+              <Pagination
+                page={invitations.page}
+                pageSize={invitations.pageSize}
+                total={invitations.total}
+                onPage={setPage}
+              />
             </div>
           )}
         </Card>
@@ -439,16 +529,38 @@ function MembersView() {
                 : inviteDelivery}
             </Alert>
             {inviteLink ? (
-              <p className="break-all rounded-md border border-border bg-surface-subtle p-3 text-sm text-text">{inviteLink}</p>
+              <p className="break-all rounded-md border border-border bg-surface-subtle p-3 text-sm text-text">
+                {inviteLink}
+              </p>
             ) : null}
           </div>
         ) : (
-          <form id="invite-form" onSubmit={(event) => { void submitInvite(event); }} className="space-y-4">
+          <form
+            id="invite-form"
+            onSubmit={(event) => {
+              void submitInvite(event);
+            }}
+            className="space-y-4"
+          >
             {inviteError ? <Alert variant="danger">{inviteError}</Alert> : null}
-            <Input label="Email" type="email" required value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} placeholder="teammate@agency.com" />
+            <Input
+              label="Email"
+              type="email"
+              required
+              value={inviteEmail}
+              onChange={(event) => setInviteEmail(event.target.value)}
+              placeholder="teammate@agency.com"
+            />
             <Field label="Role">
-              <select className={selectClass} value={inviteRoleId} onChange={(event) => setInviteRoleId(event.target.value)} required>
-                {roles.length === 0 ? <option value="">No assignable roles available</option> : null}
+              <select
+                className={selectClass}
+                value={inviteRoleId}
+                onChange={(event) => setInviteRoleId(event.target.value)}
+                required
+              >
+                {roles.length === 0 ? (
+                  <option value="">No assignable roles available</option>
+                ) : null}
                 {roles.map((role) => (
                   <option key={role.id} value={role.id}>
                     {role.name}
@@ -457,7 +569,11 @@ function MembersView() {
               </select>
             </Field>
             <Field label="Department (optional)">
-              <select className={selectClass} value={inviteDepartmentId} onChange={(event) => setInviteDepartmentId(event.target.value)}>
+              <select
+                className={selectClass}
+                value={inviteDepartmentId}
+                onChange={(event) => setInviteDepartmentId(event.target.value)}
+              >
                 <option value="">No department</option>
                 {departments.map((dept) => (
                   <option key={dept.id} value={dept.id}>
@@ -466,7 +582,11 @@ function MembersView() {
                 ))}
               </select>
             </Field>
-            {roleName.size === 0 ? <p className="text-xs text-text-muted">Roles could not be loaded. Check your permissions or try again.</p> : null}
+            {roleName.size === 0 ? (
+              <p className="text-xs text-text-muted">
+                Roles could not be loaded. Check your permissions or try again.
+              </p>
+            ) : null}
           </form>
         )}
       </Modal>
@@ -487,14 +607,28 @@ function MembersView() {
         }
       >
         {editing ? (
-          <form id="edit-member-form" onSubmit={(event) => { void submitEdit(event); }} className="space-y-4">
+          <form
+            id="edit-member-form"
+            onSubmit={(event) => {
+              void submitEdit(event);
+            }}
+            className="space-y-4"
+          >
             {editError ? <Alert variant="danger">{editError}</Alert> : null}
             <div>
-              <p className="font-medium text-text">{fullName(editing.firstName, editing.lastName, editing.email)}</p>
+              <p className="font-medium text-text">
+                {fullName(editing.firstName, editing.lastName, editing.email)}
+              </p>
               <p className="text-sm text-text-muted">{editing.email}</p>
             </div>
             <Field label="Role">
-              <select className={selectClass} value={editForm.roleId} onChange={(event) => setEditForm((prev) => ({ ...prev, roleId: event.target.value }))}>
+              <select
+                className={selectClass}
+                value={editForm.roleId}
+                onChange={(event) =>
+                  setEditForm((prev) => ({ ...prev, roleId: event.target.value }))
+                }
+              >
                 {roles.map((role) => (
                   <option key={role.id} value={role.id}>
                     {role.name}
@@ -503,7 +637,13 @@ function MembersView() {
               </select>
             </Field>
             <Field label="Department">
-              <select className={selectClass} value={editForm.departmentId} onChange={(event) => setEditForm((prev) => ({ ...prev, departmentId: event.target.value }))}>
+              <select
+                className={selectClass}
+                value={editForm.departmentId}
+                onChange={(event) =>
+                  setEditForm((prev) => ({ ...prev, departmentId: event.target.value }))
+                }
+              >
                 <option value="">No department</option>
                 {departments.map((dept) => (
                   <option key={dept.id} value={dept.id}>
@@ -512,9 +652,21 @@ function MembersView() {
                 ))}
               </select>
             </Field>
-            <Input label="Job title" value={editForm.jobTitle} onChange={(event) => setEditForm((prev) => ({ ...prev, jobTitle: event.target.value }))} />
+            <Input
+              label="Job title"
+              value={editForm.jobTitle}
+              onChange={(event) =>
+                setEditForm((prev) => ({ ...prev, jobTitle: event.target.value }))
+              }
+            />
             <Field label="Membership status">
-              <select className={selectClass} value={editForm.status} onChange={(event) => setEditForm((prev) => ({ ...prev, status: event.target.value }))}>
+              <select
+                className={selectClass}
+                value={editForm.status}
+                onChange={(event) =>
+                  setEditForm((prev) => ({ ...prev, status: event.target.value }))
+                }
+              >
                 <option value="active">Active</option>
                 <option value="suspended">Suspended</option>
               </select>

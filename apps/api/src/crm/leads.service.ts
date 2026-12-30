@@ -12,17 +12,20 @@ import type {
   Prisma,
   ProspectStage,
   TenantTransaction,
-} from '@scaleon/database';
+} from '@scaleos/database';
 import {
   AppError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
   ValidationError,
-} from '@scaleon/shared';
+} from '@scaleos/shared';
 import { AuditService } from '../audit/audit.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { DB_CLIENT } from '../database/database.service';
+import { FeatureService } from '../features/feature.service';
+import { assertStorageAvailable, resolveStoragePath } from '../files/file-storage';
+import { validateUpload } from '../files/upload-safety';
 import {
   assertActiveMember,
   assertDepartmentExists,
@@ -125,22 +128,7 @@ export interface ActivityEntryInput {
   channel?: 'phone' | 'email' | 'whatsapp' | 'meeting' | 'other' | null;
 }
 
-const ATTACHMENT_TYPES = new Map<string, string>([
-  ['application/pdf', '.pdf'],
-  ['image/png', '.png'],
-  ['image/jpeg', '.jpg'],
-  ['image/webp', '.webp'],
-  ['image/gif', '.gif'],
-  ['text/plain', '.txt'],
-  ['text/csv', '.csv'],
-  ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '.xlsx'],
-  ['application/vnd.ms-excel', '.xls'],
-  ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.docx'],
-  ['application/msword', '.doc'],
-  ['application/vnd.openxmlformats-officedocument.presentationml.presentation', '.pptx'],
-  ['application/vnd.ms-powerpoint', '.ppt'],
-  ['application/zip', '.zip'],
-]);
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const CONTACT_ACTIVITY_TYPES = new Set(['phone_call', 'email', 'whatsapp', 'meeting', 'proposal']);
 
@@ -177,6 +165,7 @@ export class LeadsService {
     @Inject(DB_CLIENT) private readonly db: DatabaseClient,
     private readonly audit: AuditService,
     private readonly pipeline: PipelineService,
+    private readonly features: FeatureService,
   ) {}
 
   // -------------------------------------------------------------------------
@@ -1509,40 +1498,20 @@ export class LeadsService {
     leadId: string,
     input: { fileName: string; mimeType: string; contentBase64: string },
   ) {
-    const cleanName = input.fileName.replace(/[\\/\p{Cc}]/gu, '_').trim().slice(0, 200);
-    if (!cleanName) throw new ValidationError('fileName is required', [{ path: 'fileName', message: 'Required' }]);
-    const mimeType = input.mimeType.trim().toLowerCase().split(';')[0]?.trim() ?? '';
-    const extension = ATTACHMENT_TYPES.get(mimeType);
-    if (!extension) {
-      throw new ValidationError('Unsupported attachment type', [
-        { path: 'mimeType', message: 'Allowed: PDF, images, text/CSV, Office documents and ZIP' },
-      ]);
-    }
-    const base64 = input.contentBase64.replace(/^data:[^;]+;base64,/, '');
-    let buffer: Buffer;
-    try {
-      buffer = Buffer.from(base64, 'base64');
-    } catch {
-      throw new ValidationError('Invalid file content', [{ path: 'contentBase64', message: 'Must be base64 encoded' }]);
-    }
-    if (buffer.length === 0) {
-      throw new ValidationError('File is empty', [{ path: 'contentBase64', message: 'File is empty' }]);
-    }
-    if (buffer.length > MAX_ATTACHMENT_BYTES) {
-      throw new ValidationError(`File exceeds the ${MAX_ATTACHMENT_BYTES / (1024 * 1024)} MB limit`, [
-        { path: 'contentBase64', message: 'File too large' },
-      ]);
-    }
+    if (!UUID_PATTERN.test(leadId)) throw new NotFoundError('Lead not found');
+    const upload = await validateUpload(input, { maxBytes: MAX_ATTACHMENT_BYTES });
+    const { fileName: cleanName, mimeType, extension, content: buffer } = upload;
 
     return withCrmTenant(this.db, auth, async (tx, organizationId) => {
       const lead = await tx.lead.findFirst({ where: { id: leadId, organizationId, deletedAt: null } });
       if (!lead) throw new NotFoundError('Lead not found');
       assertLeadAccess(auth, lead);
       if (lead.mergedIntoId) throw new ConflictError('Merged leads cannot receive attachments');
+      await assertStorageAvailable(this.features, tx, organizationId, buffer.length);
       const storageKey = `${organizationId}/${randomUUID()}${extension}`;
       const target = join(this.uploadRoot(), storageKey);
       await mkdir(join(this.uploadRoot(), organizationId), { recursive: true });
-      await writeFile(target, buffer);
+      await writeFile(target, buffer, { flag: 'wx', mode: 0o600 });
       try {
         const attachment = await tx.leadAttachment.create({
           data: {
@@ -1579,6 +1548,7 @@ export class LeadsService {
   }
 
   async getAttachment(auth: AuthContext, attachmentId: string) {
+    if (!UUID_PATTERN.test(attachmentId)) throw new NotFoundError('Attachment not found');
     return withCrmTenant(this.db, auth, async (tx, organizationId) => {
       const attachment = await tx.leadAttachment.findFirst({
         where: { id: attachmentId, organizationId },
@@ -1586,8 +1556,10 @@ export class LeadsService {
       });
       if (!attachment) throw new NotFoundError('Attachment not found');
       assertLeadAccess(auth, attachment.lead);
-      const filePath = join(this.uploadRoot(), attachment.storageKey);
-      const content = await readFile(filePath).catch(() => null);
+      const filePath = attachment.storageKey.startsWith(`${organizationId}/`)
+        ? resolveStoragePath(this.uploadRoot(), attachment.storageKey)
+        : null;
+      const content = filePath ? await readFile(filePath).catch(() => null) : null;
       if (!content) throw new NotFoundError('Attachment file is missing from storage');
       return { attachment, content };
     });

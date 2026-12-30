@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { withPlatformAccess, type DatabaseClient } from '@scaleon/database';
-import { NotFoundError, ValidationError } from '@scaleon/shared';
+import { withPlatformAccess, type DatabaseClient } from '@scaleos/database';
+import { NotFoundError, ValidationError } from '@scaleos/shared';
 import { AuditService } from '../audit/audit.service';
 import type { AuthContext, RequestMeta } from '../auth/auth.types';
 import { getOrganizationProfile, getOrganizationSettingExtras } from '../common/sql-extensions';

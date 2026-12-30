@@ -14,7 +14,7 @@ User ──< user_role_assignments >── Role ──< role_permissions >──
 - **Permission** = stable key `<domain>.<resource>.<action>` (e.g., `finance.invoices.approve`). Defined in code, synced to `permissions` table by seed. Immutable catalog — additions are code changes.
 - **Roles** = named bundles of permissions. Two scopes:
   - `organization` — owned by one organization (`roles.organization_id NOT NULL`), created from built-in templates when the organization is created, plus custom roles.
-  - `platform` — ScaleOn staff roles (`roles.organization_id IS NULL`), seeded once.
+  - `platform` — ScaleOs staff roles (`roles.organization_id IS NULL`), seeded once.
 - **Role assignment** = grant of a role to a user. `scope_type`: `organization` (default), `department`, `team` (resource filters applied by domain modules), or `self` (implicit for own records). `expires_at` optional. Deny-by-default: no assignment → no permissions.
 - **Resource scoping** is separate from permissions: e.g., `client_collaborator` holds `delivery.projects.read`, and the portal/project service restricts rows to the client's linked projects. `employee` holds `delivery.projects.read` restricted to project membership and `delivery.time.read` restricted to own entries.
 - **Platform roles never appear in tenant role lists or JWT/permission sets** — platform endpoints use a separate guard that verifies a platform-scope assignment.
@@ -77,7 +77,7 @@ Notes:
 ## 4. Evaluation
 
 ```ts
-import { can, requirePermission } from '@scaleon/permissions';
+import { can, requirePermission } from '@scaleos/permissions';
 
 if (!can(principal, 'finance.invoices.approve')) throw new ForbiddenError();
 ```
@@ -111,7 +111,7 @@ API-level RBAC tests are required in P1 (`403` for each role against a permissio
 
 ## 8. Prompt 1 implementation status
 
-- **Guard**: global `AuthGuard` (`apps/api/src/auth/auth.guard.ts`) validates the session cookie on every request, loads the user, the active organization membership (`x-organization-id` header or session `active_organization_id`, always re-validated against membership) and computes effective permissions from `user_role_assignments → roles → role_permissions` plus the `@scaleon/permissions` catalog. Deny by default: routes need `@Public()` or `@OrganizationOptional()` or an organization context; `@RequirePermissions('a.b')` checks every listed key (all required).
+- **Guard**: global `AuthGuard` (`apps/api/src/auth/auth.guard.ts`) validates the session cookie on every request, loads the user, the active organization membership (`x-organization-id` header or session `active_organization_id`, always re-validated against membership) and computes effective permissions from `user_role_assignments → roles → role_permissions` plus the `@scaleos/permissions` catalog. Deny by default: routes need `@Public()` or `@OrganizationOptional()` or an organization context; `@RequirePermissions('a.b')` checks every listed key (all required).
 - **Platform layer**: `isPlatformAdmin` and `platformPermissions` are computed only from platform-scope assignments (`roles.organization_id IS NULL`). Platform endpoints (`/api/v1/platform/*`) require platform-scope permissions and are never satisfied by organization roles. Platform Super Admin is created only by `pnpm platform:bootstrap` (see `docs/DEPLOYMENT_GUIDE.md`), never through public registration.
 - **Role administration API**: `GET /roles`, `GET /roles/permissions`, `POST /roles`, `PATCH /roles/:id`, `DELETE /roles/:id`. System roles (seeded templates) are protected against edit/delete; a role in use cannot be deleted. A caller can only assign permissions they themselves hold (privilege-escalation guard).
 - **Members**: `GET/PATCH/DELETE /organizations/current/members[/:id]` (role change, department/team assignment, suspend/reactivate, remove). The last active organization owner cannot be removed, demoted or suspended; a user cannot grant a role with permissions they do not hold.

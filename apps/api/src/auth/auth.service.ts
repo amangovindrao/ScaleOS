@@ -3,14 +3,14 @@ import {
   withPlatformAccess,
   type DatabaseClient,
   type TenantTransaction,
-} from '@scaleon/database';
+} from '@scaleos/database';
 import {
   AppError,
   ForbiddenError,
   NotFoundError,
   UnauthenticatedError,
   ValidationError,
-} from '@scaleon/shared';
+} from '@scaleos/shared';
 import { AuditService } from '../audit/audit.service';
 import { DB_CLIENT, PLATFORM_DB_CLIENT, type PlatformDatabaseClient } from '../database/database.service';
 import { getAuthConfig, isEmailDeliveryConfigured } from './auth-config';
@@ -24,7 +24,7 @@ import {
   type PasswordPolicy,
 } from './password-policy';
 import { FeatureService } from '../features/feature.service';
-import { LIMITS } from '@scaleon/types';
+import { LIMITS } from '@scaleos/types';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_LOCKOUT_MS = 60 * 60 * 1000;
@@ -91,6 +91,11 @@ export interface LoginInput {
   password: string;
 }
 
+export interface VerifiedCredentials {
+  userId: string;
+  passwordHash: string | null;
+}
+
 export interface SessionView {
   id: string;
   ipAddress: string | null;
@@ -128,6 +133,23 @@ export interface InvitationPreview {
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
+
+/**
+ * Case-insensitive exact match. Prisma compiles this to ILIKE, so `%` and `_` must be escaped or
+ * `a_b@x.test` would match `axb@x.test` and `%@x.test` would match anyone.
+ */
+export function exactEmail(email: string): { equals: string; mode: 'insensitive' } {
+  return { equals: email.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' };
+}
+
+/** audit_events.resource_id holds 120 characters. */
+function loginKey(email: string): string {
+  const key = `email:${email}`;
+  return key.length <= 120 ? key : `email#${hashToken(email)}`;
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+let dummyHash: Promise<string> | null = null;
 
 function readPreferences(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -189,7 +211,7 @@ export class AuthService {
 
     return withPlatformAccess(this.platform, async (tx) => {
       const existing = await tx.user.findFirst({
-        where: { email: { equals: email, mode: 'insensitive' } },
+        where: { email: exactEmail(email) },
         select: { id: true },
       });
       if (existing) {
@@ -234,20 +256,44 @@ export class AuthService {
     });
   }
 
+  /**
+   * Password-only sign-in. POST /auth/login goes through MfaService.login; this refuses accounts
+   * with MFA so no other caller can skip the second factor.
+   */
   async login(input: LoginInput, meta: RequestMeta): Promise<SessionResult> {
+    const { userId } = await this.verifyLoginCredentials(input, meta);
+    const mfa = await this.database.userMfa.findUnique({
+      where: { userId },
+      select: { enabledAt: true },
+    });
+    if (mfa?.enabledAt) throw new UnauthenticatedError('A second factor is required.');
+    return this.completeLogin(userId, meta, 'password');
+  }
+
+  /** Checks email, password, lockout and account status without creating a session. */
+  async verifyLoginCredentials(input: LoginInput, meta: RequestMeta): Promise<VerifiedCredentials> {
     const email = normalizeEmail(input.email);
     const config = getAuthConfig();
     await this.assertNotLocked(email, config.loginMaxAttempts, config.lockoutBaseMs);
 
     const user = await this.database.user.findFirst({
-      where: { email: { equals: email, mode: 'insensitive' }, deletedAt: null },
+      where: { email: exactEmail(email), deletedAt: null },
       include: { profile: true },
     });
 
     if (!user) {
+      // Spend the same hashing time so response timing does not reveal which emails exist.
+      dummyHash ??= hashPassword(generateToken());
+      await verifyPassword(input.password, await dummyHash);
       await this.recordLoginFailure(email, null, meta);
       throw new UnauthenticatedError('Invalid email or password.');
     }
+    const valid = await verifyPassword(input.password, user.passwordHash);
+    if (!valid) {
+      await this.recordLoginFailure(email, user.id, meta);
+      throw new UnauthenticatedError('Invalid email or password.');
+    }
+    // Account status is only revealed to someone who knows the password.
     if (user.status === 'suspended' || user.status === 'deactivated') {
       await this.recordAuthEvent('auth.login.blocked', user.id, email, 'account_inactive', meta);
       throw new ForbiddenError(
@@ -258,13 +304,18 @@ export class AuthService {
       await this.recordAuthEvent('auth.login.blocked', user.id, email, 'account_pending', meta);
       throw new ForbiddenError('Your account is not active yet.');
     }
-    const valid = await verifyPassword(input.password, user.passwordHash);
-    if (!valid) {
-      await this.recordLoginFailure(email, user.id, meta);
-      throw new UnauthenticatedError('Invalid email or password.');
-    }
+    return { userId: user.id, passwordHash: user.passwordHash };
+  }
 
+  /** Creates the session once every required factor has been checked. */
+  async completeLogin(userId: string, meta: RequestMeta, method: string): Promise<SessionResult> {
     return withPlatformAccess(this.platform, async (tx) => {
+      const user = await tx.user.findFirst({
+        where: { id: userId, deletedAt: null, status: 'active' },
+        include: { profile: true },
+      });
+      if (!user) throw new UnauthenticatedError('Invalid email or password.');
+      const email = user.email;
       await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
       const activeOrganizationId = await this.findDefaultOrganization(tx, user.id);
       const session = await this.createSessionRecord(tx, user.id, activeOrganizationId, meta);
@@ -275,7 +326,7 @@ export class AuthService {
         action: 'auth.login.succeeded',
         resourceType: 'session',
         resourceId: null,
-        metadata: { email },
+        metadata: { email, method },
         ...this.metaFields(meta),
       });
       return {
@@ -352,6 +403,7 @@ export class AuthService {
   }
 
   async revokeSession(auth: AuthContext, sessionId: string, meta: RequestMeta): Promise<void> {
+    if (!UUID_PATTERN.test(sessionId)) throw new NotFoundError('Session not found.');
     await withPlatformAccess(this.platform, async (tx) => {
       const session = await tx.session.findFirst({
         where: { id: sessionId, userId: auth.user.id, revokedAt: null },
@@ -381,7 +433,7 @@ export class AuthService {
     const genericMessage =
       'If an account exists for this email, password reset instructions have been prepared.';
     const user = await this.database.user.findFirst({
-      where: { email: { equals: email, mode: 'insensitive' }, deletedAt: null },
+      where: { email: exactEmail(email), deletedAt: null },
       select: { id: true, status: true, email: true },
     });
 
@@ -418,16 +470,20 @@ export class AuthService {
         'Email delivery is not configured on this server. Configure EMAIL_PROVIDER, the provider key and EMAIL_FROM to send password reset emails.',
     };
 
+    // The public answer depends only on server configuration, never on whether the account exists.
+    const publicDelivery: EmailDeliveryResult = this.email.isConfigured()
+      ? { delivered: true, status: 'sent', message: 'Email sent.' }
+      : notConfigured;
     if (!token || !user) {
-      return { message: genericMessage, emailDelivery: notConfigured };
+      return { message: genericMessage, emailDelivery: publicDelivery };
     }
 
     const resetUrl = `${config.webUrl}/reset-password?token=${encodeURIComponent(token)}`;
     const delivery = await this.email.send({
       to: user.email,
-      subject: 'Reset your ScaleOn OS password',
-      text: `Reset your ScaleOn OS password using this single-use link: ${resetUrl}\nThe link expires in ${Math.round(config.passwordResetTtlMs / 60000)} minutes. If you did not request this, ignore this email.`,
-      html: `<p>We received a request to reset your ScaleOn OS password.</p><p><a href="${resetUrl}">Reset your password</a></p><p>This single-use link expires in ${Math.round(config.passwordResetTtlMs / 60000)} minutes. If you did not request this, you can ignore this email.</p>`,
+      subject: 'Reset your ScaleOs password',
+      text: `Reset your ScaleOs password using this single-use link: ${resetUrl}\nThe link expires in ${Math.round(config.passwordResetTtlMs / 60000)} minutes. If you did not request this, ignore this email.`,
+      html: `<p>We received a request to reset your ScaleOs password.</p><p><a href="${resetUrl}">Reset your password</a></p><p>This single-use link expires in ${Math.round(config.passwordResetTtlMs / 60000)} minutes. If you did not request this, you can ignore this email.</p>`,
     });
 
     if (!delivery.delivered && config.devReturnTokens) {
@@ -438,7 +494,7 @@ export class AuthService {
         devResetUrl: resetUrl,
       };
     }
-    return { message: genericMessage, emailDelivery: delivery };
+    return { message: genericMessage, emailDelivery: publicDelivery };
   }
 
   async resetPassword(
@@ -617,7 +673,7 @@ export class AuthService {
         throw new AppError(
           'ORGANIZATION_SUSPENDED',
           403,
-          'This organization is suspended. Contact ScaleOn support.',
+          'This organization is suspended. Contact ScaleOs support.',
         );
       }
       await tx.session.update({
@@ -663,7 +719,7 @@ export class AuthService {
           })
         : null;
       const existingUser = await tx.user.findFirst({
-        where: { email: { equals: invitation.email, mode: 'insensitive' }, deletedAt: null },
+        where: { email: exactEmail(invitation.email), deletedAt: null },
         select: { id: true },
       });
       return {
@@ -723,7 +779,7 @@ export class AuthService {
 
       const email = invitation.email.toLowerCase();
       const existingUser = await tx.user.findFirst({
-        where: { email: { equals: email, mode: 'insensitive' } },
+        where: { email: exactEmail(email) },
         include: { profile: true },
       });
       if (existingUser?.deletedAt) {
@@ -997,16 +1053,32 @@ export class AuthService {
     baseLockMs: number,
   ): Promise<void> {
     const since = new Date(Date.now() - DAY_MS);
-    const failures = await this.database.auditEvent.findMany({
-      where: {
-        action: 'auth.login.failed',
-        resourceType: 'auth',
-        resourceId: `email:${email}`,
-        createdAt: { gt: since },
-      },
-      orderBy: { createdAt: 'desc' },
-      select: { createdAt: true },
-      take: 100,
+    // Login failures have no workspace, so only the platform client can see them through RLS.
+    const failures = await withPlatformAccess(this.platform, async (tx) => {
+      const lastReset = await tx.auditEvent.findFirst({
+        where: {
+          action: 'auth.password_reset.completed',
+          createdAt: { gt: since },
+          resourceId: {
+            in: (
+              await tx.user.findMany({ where: { email: exactEmail(email) }, select: { id: true } })
+            ).map((row) => row.id),
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true },
+      });
+      return tx.auditEvent.findMany({
+        where: {
+          action: 'auth.login.failed',
+          resourceType: 'auth',
+          resourceId: loginKey(email),
+          createdAt: { gt: lastReset?.createdAt ?? since },
+        },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true },
+        take: 100,
+      });
     });
     if (failures.length < maxAttempts) {
       return;
@@ -1045,7 +1117,7 @@ export class AuthService {
       actorUserId: userId,
       action,
       resourceType: 'auth',
-      resourceId: `email:${email}`,
+      resourceId: loginKey(email),
       metadata: { email, reason },
       ...this.metaFields(meta),
     });

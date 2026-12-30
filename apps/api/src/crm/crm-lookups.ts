@@ -1,5 +1,5 @@
-import type { TenantTransaction } from '@scaleon/database';
-import { ValidationError } from '@scaleon/shared';
+import type { TenantTransaction } from '@scaleos/database';
+import { ValidationError } from '@scaleos/shared';
 
 export async function assertActiveMember(
   tx: TenantTransaction,
