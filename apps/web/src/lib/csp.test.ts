@@ -6,9 +6,9 @@ describe('Content Security Policy', () => {
   const development = buildCsp('abc123', true);
 
   it('production scripts and styles need the per-request nonce', () => {
-    expect(production).toContain("script-src 'self' 'nonce-abc123' 'strict-dynamic'");
+    expect(production).toContain("script-src 'self' 'nonce-abc123' 'strict-dynamic' 'wasm-unsafe-eval'");
     expect(production).toContain("style-src 'self' 'nonce-abc123'");
-    expect(production).not.toContain('unsafe-eval');
+    expect(production).not.toContain("'unsafe-eval'");
     expect(production).not.toMatch(/style-src [^;]*'unsafe-inline'/);
     expect(production).not.toMatch(/script-src [^;]*'unsafe-inline'/);
   });

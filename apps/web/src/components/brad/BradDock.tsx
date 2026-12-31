@@ -22,6 +22,7 @@ import {
 import {
   createRecognizer,
   microphoneState,
+  preloadTinyAsr,
   readSpeech,
   unlockMicrophone,
   type SpeechRecognizer,
@@ -109,6 +110,7 @@ export function BradDock() {
   const primedMicRef = useRef<Recognizer | null>(null);
 
   const primeListen = () => {
+    preloadTinyAsr(navigator.language || 'en-IN');
     void unlockMicrophone().catch(() => undefined);
     const r = recognizer();
     if (!r) return;

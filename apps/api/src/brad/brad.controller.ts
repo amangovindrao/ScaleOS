@@ -12,6 +12,7 @@ import {
   type RequestMeta,
 } from '../auth/auth.types';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { getTinyAsrModelPath, streamTinyAsrModel } from './brad-asr';
 import { speak } from './brad-voice';
 import { BradService } from './brad.service';
 
@@ -135,5 +136,14 @@ export class BradController {
     const audio = await speak(b.text);
     res.setHeader('Content-Type', 'audio/mpeg');
     res.send(audio);
+  }
+
+  @Get('asr/models/:file')
+  @MemberAccess()
+  @Header('Cache-Control', 'public, max-age=31536000, immutable')
+  async asrModel(@Param('file') file: string, @Res() res: Response) {
+    const modelPath = await getTinyAsrModelPath(file);
+    res.setHeader('Content-Type', 'application/gzip');
+    streamTinyAsrModel(modelPath).pipe(res);
   }
 }
