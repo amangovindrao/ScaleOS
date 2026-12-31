@@ -11,7 +11,7 @@ class TinyAsrMicProcessor extends AudioWorkletProcessor {
 
   process(inputs) {
     const c = inputs[0] && inputs[0][0];
-    if (!c) return true;
+    if (!c || !c.length) return true;
     const r = this.r;
     const n = c.length;
     const x = new Float32Array(n);

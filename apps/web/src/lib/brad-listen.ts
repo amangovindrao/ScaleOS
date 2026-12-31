@@ -412,14 +412,20 @@ class TinyAsrRecognizer implements SpeechRecognizer {
         engine.post({ type: 'abort' });
         this.onend?.();
       } else {
+        let finished = false;
+        const done = () => {
+          if (finished) return;
+          finished = true;
+          window.clearTimeout(timer);
+          finishUnsub();
+          this.unsub?.();
+          this.unsub = null;
+          this.onend?.();
+        };
         const finishUnsub = engine.subscribe((m) => {
-          if (m.type === 'stopped') {
-            finishUnsub();
-            this.unsub?.();
-            this.unsub = null;
-            this.onend?.();
-          }
+          if (m.type === 'stopped' || m.type === 'error') done();
         });
+        const timer = window.setTimeout(done, 2000);
         engine.post({ type: 'stop' });
       }
       return;

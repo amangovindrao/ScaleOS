@@ -119,6 +119,9 @@ export function BradDock() {
     r.interimResults = true;
     r.onstart = () => undefined;
     r.onresult = () => undefined;
+    r.onerror = () => {
+      if (primedMicRef.current === r) primedMicRef.current = null;
+    };
     try {
       r.start();
       primedMicRef.current = r;
@@ -313,8 +316,8 @@ function BradPanel({
         setStatus(s);
         if (s.history) {
           const h = await api<{ items: Array<{ role: string; content: string }> }>('/brad/history');
-          const history = h.items.map((m) => ({
-            who: (m.role === 'user' ? 'you' : 'brad') as Line['who'],
+          const history: Line[] = h.items.map((m) => ({
+            who: m.role === 'user' ? 'you' : 'brad',
             text: m.content,
           }));
           setLines((current) => [
